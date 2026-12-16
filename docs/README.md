@@ -98,4 +98,4 @@ Directions work the way NEC does them: X is forward, Y is sideways, Z is up. Azi
 
 The heavy lifting is done by `nec2c`, which Neoklis Kyriazis, 5B4AZ, translated from the original Fortran, mostly by hand. I use the version kept by [KJ7LNW](https://github.com/KJ7LNW/nec2c), with a few small changes listed in `engine/nec2c/CHANGES-ANTENNA-BENCH.txt`. To rebuild the engine, run `engine\build-engine.ps1`.
 
-`nec2c` is under the GNU GPL version 3, so this is too (version 3 or later, see `LICENSE`). You can use it, change it and pass it along. If you pass it along, the source code has to go with it, under the same license.
+Copyright © 2026 Christopher C. Moore. `nec2c` is under the GNU GPL version 3, so this is too (version 3 or later, see `LICENSE`). You can use it, change it and pass it along. If you pass it along, the source code has to go with it, under the same license.

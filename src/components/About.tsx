@@ -24,7 +24,7 @@ export function About() {
       <dialog ref={box} aria-label="About Antenna Bench" className="m-auto max-w-md rounded border border-gray-700 bg-gray-900 p-4 text-xs text-gray-300 backdrop:bg-black/60">
         <div className="space-y-2.5">
           <h2 className="text-sm font-semibold text-gray-100">Antenna Bench {version}</h2>
-          <p>Copyright © 2026 CoolCMo. Free to use, and everything runs on your own computer. Nothing you design is uploaded.</p>
+          <p>Copyright © 2026 Christopher C. Moore. Free to use, and everything runs on your own computer. Nothing you design is uploaded.</p>
           <p>The math is done by nec2c, Neoklis Kyriazis 5B4AZ's C translation of NEC-2, from the version kept by KJ7LNW.</p>
           <p>
             This is free software under the {link(`${base}license.txt`, 'GNU General Public License')}, version 3 or later. You may copy, change
