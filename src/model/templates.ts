@@ -10,71 +10,15 @@
 // The length factors were tuned by running this program's own NEC-2 engine with
 // 14 AWG copper, at each template's starting height, over average ground.
 
-import type { Check, Feed, Resistor, Wire } from '../types';
-import type { Matching } from './analysis';
+import type { Check, Resistor } from '../types';
+import { MORE_TEMPLATES } from './moreTemplates';
+import { baseParam, choice, COAX_SHIELD, END_FED_RATIOS, heightParam, radialsParam, scaleParam, type Fact, type ParamValues, type Template } from './recipe';
 import { heightForGoal, longestLeg, shapeFromLeg, shapeFromSpace } from './rhombic';
 import { wavelengthMeters } from './units';
-import { addRadials, feedCenter, halfWaveElement, WireList, type BuildContext } from './wireList';
+import { addRadials, feedCenter, halfWaveElement, WireList } from './wireList';
 
-/** Values of all the controls, such as { height: 10.5, apex: 180 }. */
-export type ParamValues = Record<string, number>;
-
-/** Describes one control. */
-export interface Param {
-  key: string;
-  label: string;
-  /** Decides how it is shown. A 'choice' is a drop-down list; its value is 0, 1, 2 ... */
-  kind: 'length' | 'typedLength' | 'scale' | 'degrees' | 'count' | 'percent' | 'waves' | 'ohms' | 'choice';
-  min: number;
-  max: number;
-  step: number;
-  start: number;
-  options?: string[]; // for a 'choice'
-  showIf?: (p: ParamValues) => boolean; // hide the control when it has no effect
-}
-
-/** A line in the Dimensions box. Give meters, and it is shown in feet or meters. */
-export interface Fact {
-  label: string;
-  meters?: number;
-  text?: string;
-}
-
-export interface Built {
-  wires: Wire[];
-  feed: Feed;
-  resistors?: Resistor[];
-  facts?: Fact[];
-  notes?: Check[]; // advice about this antenna
-}
-
-export interface Template {
-  id: string;
-  name: string;
-  description: string;
-  params: Param[];
-  match?: (p: ParamValues) => Matching;
-  /** Starting value for "segments per half wave". Big antennas need fewer, for speed. */
-  segments?: number;
-  build: (p: ParamValues, ctx: BuildContext) => Built;
-}
-
-// ---------------------------------------------------------------------------
-// Controls that several recipes share
-// ---------------------------------------------------------------------------
-
-// "start" can differ from one recipe to the next, so this one is a function.
-const heightParam = (start: number, min = 1): Param => ({ key: 'height', label: 'Height', kind: 'length', min, max: 50, step: 0.1, start });
-const scaleParam = (key: string, label: string): Param => ({ key, label, kind: 'scale', min: 0.7, max: 1.3, step: 0.005, start: 1 });
-const baseParam: Param = { key: 'base', label: 'Base height', kind: 'length', min: 0.1, max: 15, step: 0.1, start: 0.5 };
-const radialsParam: Param = { key: 'radials', label: 'Radials', kind: 'count', min: 2, max: 12, step: 1, start: 4 };
-const choice = (key: string, label: string, options: string[], start = 0): Param => ({ key, label, kind: 'choice', min: 0, max: options.length - 1, step: 1, start, options });
-
-/** Transformer ratios to choose from when feeding a half wave at its end. */
-const END_FED_RATIOS = [64, 49, 36, 25, 16, 9, 4];
-
-/** Length of a short wire that stands in for the outside of the coax. */
-const COAX_SHIELD = 0.05; // wavelengths
+// Passed along, so other files can get everything about antennas from this one.
+export type { Fact, Param, ParamValues, Template } from './recipe';
 
 // Yagi designs, by number of elements. Every number is in wavelengths, so one
 // design works on any band. They came from an automatic search with the NEC-2
@@ -144,10 +88,11 @@ const YAGI_DESIGNS: Record<number, YagiDesign> = {
 // The recipes
 // ---------------------------------------------------------------------------
 
-export const TEMPLATES: Template[] = [
+const BASIC_TEMPLATES: Template[] = [
   {
     id: 'dipole',
     name: 'Dipole / Inverted-V',
+    group: 'Horizontal wires',
     description: 'Half-wave wire fed in the middle. Lower the apex angle to droop the ends into an inverted-V.',
     params: [
       heightParam(10.5),
@@ -174,6 +119,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'delta_loop',
     name: 'Full-Wave Delta Loop',
+    group: 'Loops',
     description: 'One-wavelength triangle, fed a quarter wave down from the top for low-angle, vertically polarized DX.',
     params: [
       { ...baseParam, label: 'Bottom wire height', max: 30, start: 3 }, // ...baseParam = copy it, then change these
@@ -206,6 +152,8 @@ export const TEMPLATES: Template[] = [
   {
     id: 'moxon',
     name: 'Moxon Rectangle (2-El)',
+    group: 'Beams',
+    beam: true,
     description: 'Compact two-element beam. Folding the tips toward each other gives a deep null off the back.',
     params: [heightParam(10), scaleParam('size', 'Overall scale'), { ...scaleParam('gap', 'Tip gap scale'), min: 0.5, max: 2 }],
     build: (p, ctx) => {
@@ -236,6 +184,8 @@ export const TEMPLATES: Template[] = [
   {
     id: 'yagi',
     name: 'Yagi-Uda Beam (2–7 El)',
+    group: 'Beams',
+    beam: true,
     description: 'Directional beam: a reflector behind the driven element and directors in front of it.',
     params: [
       { key: 'elements', label: 'Elements', kind: 'count', min: 2, max: 7, step: 1, start: 3 },
@@ -262,6 +212,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'inv_l',
     name: 'Inverted-L',
+    group: 'Verticals',
     description: 'Quarter-wave wire that goes up, then bends level. Saves height on the low bands.',
     params: [
       baseParam,
@@ -283,6 +234,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'efhw',
     name: 'End-Fed Half-Wave (EFHW)',
+    group: 'Horizontal wires',
     description: 'Half-wave wire fed at one end, where impedance is very high, through a 49:1 transformer.',
     match: p => ({ transformer: p.ratio === 0 ? 49 : END_FED_RATIOS }),
     params: [
@@ -306,6 +258,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'vertical',
     name: '1/4-Wave Vertical',
+    group: 'Verticals',
     description: 'Quarter-wave vertical fed at the bottom against elevated radials. Low angle, all directions.',
     params: [baseParam, scaleParam('length', 'Radiator scale'), radialsParam, scaleParam('radialLength', 'Radial scale')],
     build: (p, ctx) => {
@@ -320,6 +273,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'half_vertical',
     name: '1/2-Wave Vertical',
+    group: 'Verticals',
     description: 'Half-wave vertical. It barely needs a ground plane, because very little current flows at its bottom end.',
     params: [
       choice('plane', 'Ground plane', ['Radials', 'None, fed at the bottom', 'None, fed in the middle'], 1),
@@ -353,6 +307,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'five_eighths',
     name: '5/8-Wave Vertical',
+    group: 'Verticals',
     description: 'Longer vertical that aims more power at the horizon, if it has a good ground plane under it.',
     params: [
       choice('plane', 'Ground plane', ['Radials', 'None, just the coax shield']),
@@ -384,6 +339,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'random',
     name: 'Random Wire',
+    group: 'Horizontal wires',
     description: 'A wire of whatever length fits, used on many bands through a 9:1 transformer and an antenna tuner.',
     params: [
       { key: 'wire', label: 'Wire length', kind: 'typedLength', min: 3, max: 300, step: 0.5, start: 21.64 },
@@ -424,6 +380,8 @@ export const TEMPLATES: Template[] = [
   {
     id: 'rhombic',
     name: 'Rhombic',
+    group: 'Beams',
+    beam: true,
     description: 'A large diamond of wire with high gain and wide bandwidth. Size it by leg length or by the space you have.',
     segments: 11,
     params: [
@@ -504,6 +462,11 @@ export const TEMPLATES: Template[] = [
     },
   },
 ];
+
+/** Every antenna, in the order the menu shows them. */
+const GROUP_ORDER = ['Horizontal wires', 'Verticals', 'Loops', 'Beams'];
+export const TEMPLATES: Template[] = [...BASIC_TEMPLATES, ...MORE_TEMPLATES]
+  .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 
 export function getTemplate(id: string): Template {
   return TEMPLATES.find(t => t.id === id) ?? TEMPLATES[0];

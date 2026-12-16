@@ -21,8 +21,6 @@
 import type { AntennaModel } from '../types';
 import { wavelengthMeters } from './units';
 
-export const REAL_GROUND = { dielectric: 13, conductivity: 0.005 }; // "average" soil
-
 /**
  * Angles to report. Free space needs a full sphere; over ground, the top half.
  * Antennas many wavelengths long have narrow beams, so they get finer compass steps.
@@ -65,7 +63,7 @@ function modelCards(model: AntennaModel): string[] {
 
   // GN 1 = perfect conductor. GN 2 = real soil, by the accurate Sommerfeld method.
   if (model.ground === 'perfect') cards.push('GN 1');
-  if (model.ground === 'real') cards.push(`GN 2 0 0 0 ${REAL_GROUND.dielectric} ${REAL_GROUND.conductivity}`);
+  if (model.ground === 'real') cards.push(`GN 2 0 0 0 ${model.soil.dielectric} ${model.soil.conductivity}`);
 
   cards.push('EK');
   cards.push(`EX 0 ${model.feed.tag} ${model.feed.segment} 0 1 0`); // 1 volt at the feed
@@ -87,12 +85,21 @@ export function pointDeck(model: AntennaModel): string {
   ].join('\n');
 }
 
-/** A deck that steps through many frequencies and reports impedance only. */
-export function sweepDeck(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): string {
+/** A deck that solves a list of frequencies and reports impedance only. */
+export function listDeck(model: AntennaModel, megahertz: number[]): string {
   const cards = modelCards(model);
-  for (let i = 0; i < steps; i++) {
-    const mhz = startMHz + ((stopMHz - startMHz) * i) / (steps - 1);
+  for (const mhz of megahertz) {
     cards.push('LD -1', ...loadingCards(model, mhz), `FR 0 1 0 0 ${mhz.toFixed(6)} 0`, 'XQ');
   }
   return [...cards, 'EN', ''].join('\n');
+}
+
+/** Evenly spaced frequencies, including both ends. */
+export function evenSteps(startMHz: number, stopMHz: number, steps: number): number[] {
+  return Array.from({ length: steps }, (_, i) => startMHz + ((stopMHz - startMHz) * i) / (steps - 1));
+}
+
+/** A deck that steps through many frequencies and reports impedance only. */
+export function sweepDeck(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): string {
+  return listDeck(model, evenSteps(startMHz, stopMHz, steps));
 }

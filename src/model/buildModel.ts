@@ -1,13 +1,14 @@
 // buildModel.ts - combines a recipe, its settings and a conductor into a finished model.
 
-import type { AntennaModel, Feed, Ground } from '../types';
+import type { AntennaModel, Check, Feed, Ground, Soil } from '../types';
 import { resolveConductor, type Conductor } from './conductors';
 import type { Fact, ParamValues, Template } from './templates';
-import type { Check } from '../types';
+import { AVERAGE_SOIL } from './soil';
 
 export interface Settings {
   frequencyMHz: number;
   ground: Ground;
+  soil?: Soil; // average soil, if left out
   conductor: Conductor;
   measuredVf?: number; // your own velocity factor, if you measured one
   segmentsPerHalfWave: number;
@@ -16,6 +17,7 @@ export interface Settings {
 export interface Design {
   model: AntennaModel;
   velocityFactor: number;
+  alsoAt: number[]; // other frequencies this antenna was built to cover, in MHz
   facts: Fact[];
   notes: Check[];
 }
@@ -36,7 +38,9 @@ export function buildDesign(template: Template, params: ParamValues, s: Settings
       feed: built.feed,
       resistors: built.resistors ?? [],
       ground: s.ground,
+      soil: s.soil ?? AVERAGE_SOIL,
       frequencyMHz: s.frequencyMHz,
+      cutForMHz: built.cutForMHz,
       // Insulation stays the same at every frequency, but metal resistance does not.
       loadingAt: mhz => {
         const here = resolveConductor(s.conductor, mhz, s.measuredVf).loading;
@@ -45,6 +49,7 @@ export function buildDesign(template: Template, params: ParamValues, s: Settings
       },
     },
     velocityFactor: metal.velocityFactor,
+    alsoAt: built.alsoAt ?? [],
     facts: built.facts ?? [],
     notes: built.notes ?? [],
   };
@@ -55,7 +60,7 @@ export function buildDesign(template: Template, params: ParamValues, s: Settings
  * move. They are only cut into more segments if the new wavelength is shorter.
  */
 export function atFrequency(model: AntennaModel, frequencyMHz: number): AntennaModel {
-  const more = Math.max(1, frequencyMHz / model.frequencyMHz);
+  const more = Math.max(1, frequencyMHz / (model.cutForMHz ?? model.frequencyMHz));
   const newCount = (old: number) => {
     const n = Math.round(old * more);
     return old % 2 === 1 && n % 2 === 0 ? n + 1 : n; // keep odd numbers odd

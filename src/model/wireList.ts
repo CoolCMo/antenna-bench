@@ -34,12 +34,13 @@ export class WireList {
   /**
    * odd: force an odd number of segments, so that one sits exactly in the middle.
    * Round down to a whole number when the segments would otherwise become too short.
+   * segments: use exactly this many, for the rare wire that needs special care.
    */
-  add(label: string, a: Point, b: Point, options: { parasitic?: boolean; odd?: boolean } = {}): Wire {
+  add(label: string, a: Point, b: Point, options: { parasitic?: boolean; odd?: boolean; segments?: number } = {}): Wire {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    let segments = Math.max(1, Math.round(length / this.segmentLength));
+    let segments = options.segments ?? Math.max(1, Math.round(length / this.segmentLength));
     if (options.odd && segments % 2 === 0) segments += 1; // % = remainder after dividing
-    while (segments > (options.odd ? 2 : 1) && length / segments < this.radius * 2.5) segments -= options.odd ? 2 : 1;
+    while (options.segments === undefined && segments > (options.odd ? 2 : 1) && length / segments < this.radius * 2.5) segments -= options.odd ? 2 : 1;
     const wire: Wire = {
       tag: this.wires.length + 1,
       label,

@@ -6,8 +6,6 @@ import { conductorName, type Conductor } from './conductors';
 import type { Fact, Template } from './templates';
 import { formatCut, formatImpedance, formatLength, lengthUnit, metersTo, wavelengthMeters, type Units } from './units';
 
-const GROUND_NAMES = { free: 'Free space', perfect: 'Perfect ground', real: 'Average ground (εr 13, 0.005 S/m)' };
-
 /** Everything the report shows. Passed as one object so the order cannot be mixed up. */
 export interface ReportData {
   template: Template;
@@ -17,10 +15,11 @@ export interface ReportData {
   velocityFactor: number;
   facts: Fact[];
   matching: MatchingParts;
+  groundName: string; // in words
   units: Units;
 }
 
-export function reportHtml({ template, model, result, conductor, velocityFactor, facts, matching, units }: ReportData): string {
+export function reportHtml({ template, model, result, conductor, velocityFactor, facts, matching, groundName, units }: ReportData): string {
   const matchedBy = describeMatching(matching);
   const lineZ = lineSide(result.impedance, model.frequencyMHz, matching);
   const z = result.impedance;
@@ -46,7 +45,7 @@ export function reportHtml({ template, model, result, conductor, velocityFactor,
 <p>Antenna Bench report, ${new Date().toLocaleString()}. Solved with NEC-2 (nec2c).</p>
 <h2>Setup</h2><table>
 ${row('Frequency', `${model.frequencyMHz} MHz (wavelength ${formatLength(units, wavelengthMeters(model.frequencyMHz))})`)}
-${row('Ground', GROUND_NAMES[model.ground])}
+${row('Ground', groundName)}
 ${row('Element', `${conductor.group}: ${conductorName(conductor, units)}`)}
 ${velocityFactor < 1 ? row('Velocity factor', velocityFactor.toFixed(3)) : ''}
 </table>

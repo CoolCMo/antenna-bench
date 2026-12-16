@@ -7,9 +7,9 @@
 // The newest request always wins. If you are dragging a slider, an answer for where
 // the slider used to be is useless, so the old worker is stopped and replaced.
 
-import type { AntennaModel, PointResult, SweepPoint } from '../types';
+import type { AntennaModel, Impedance, PointResult, SweepPoint } from '../types';
 import { atFrequency } from '../model/buildModel';
-import { patternGrid, pointDeck, sweepDeck } from '../model/necDeck';
+import { evenSteps, listDeck, patternGrid, pointDeck } from '../model/necDeck';
 import { parsePoint, parseSweep } from '../model/necOutput';
 import type { WorkerReply } from './necWorker';
 
@@ -52,6 +52,7 @@ class NecRunner {
 const pointRunner = new NecRunner();
 const sweepRunner = new NecRunner();
 const bandRunner = new NecRunner();
+const tuneRunner = new NecRunner();
 
 export async function solvePoint(model: AntennaModel): Promise<PointResult> {
   const report = await pointRunner.run(pointDeck(model));
@@ -59,17 +60,33 @@ export async function solvePoint(model: AntennaModel): Promise<PointResult> {
 }
 
 export async function solveSweep(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): Promise<SweepPoint[]> {
-  const report = await sweepRunner.run(sweepDeck(model, startMHz, stopMHz, steps));
-  // NEC prints frequency with only 5 digits, so recompute it exactly.
-  return parseSweep(report).map((point, i) => ({
-    ...point,
-    frequencyMHz: startMHz + ((stopMHz - startMHz) * i) / (steps - 1),
-  }));
+  const megahertz = evenSteps(startMHz, stopMHz, steps);
+  const report = await sweepRunner.run(listDeck(model, megahertz));
+  // NEC prints frequency with only 5 digits, so use our own figures.
+  return parseSweep(report).map((point, i) => ({ ...point, frequencyMHz: megahertz[i] }));
 }
 
 /** Stop a sweep that nobody needs any more. */
 export function cancelSweep(): void {
   sweepRunner.stop();
+}
+
+/** One try of the automatic tuner, with the full pattern. */
+export async function solveTry(model: AntennaModel): Promise<PointResult> {
+  const report = await tuneRunner.run(pointDeck(model));
+  return parsePoint(report, patternGrid(model), model.resistors);
+}
+
+/** One try of the automatic tuner, for impedance only, which is quicker. */
+export async function solveTryImpedances(model: AntennaModel, megahertz: number[]): Promise<Impedance[]> {
+  const highest = atFrequency(model, Math.max(...megahertz)); // segments short enough for all
+  const report = await tuneRunner.run(listDeck(highest, megahertz));
+  return parseSweep(report).map(point => point.impedance);
+}
+
+/** Stop the automatic tuner. */
+export function cancelTries(): void {
+  tuneRunner.stop();
 }
 
 /**

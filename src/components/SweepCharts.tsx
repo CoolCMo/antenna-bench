@@ -2,6 +2,7 @@
 
 import type { Impedance, SweepPoint } from '../types';
 import { swr } from '../model/analysis';
+import { SmithChart } from './SmithChart';
 
 interface SweepChartsProps {
   points: SweepPoint[];
@@ -9,6 +10,7 @@ interface SweepChartsProps {
   toLine: (z: Impedance, mhz: number) => Impedance;
   matchedBy: string | null; // what does the converting, in words
   markerMHz: number; // the frequency set at the top of the page
+  measured: SweepPoint[]; // from an analyzer, already on the coax side. Often empty.
 }
 
 // Drawing area, in SVG units. The plot sits inside these edges.
@@ -19,6 +21,8 @@ const EDGE = { left: 36, right: 8, top: 8, bottom: 20 };
 interface Line {
   color: string;
   values: number[];
+  mhz?: number[]; // its own frequencies, if they differ from the chart's
+  dashed?: boolean;
 }
 
 /** One chart with any number of lines that share a vertical scale. */
@@ -46,11 +50,12 @@ function Chart({ mhz, lines, low, high, ticks, marker }: { mhz: number[]; lines:
       )}
       {lines.map(line => (
         <polyline
-          key={line.color}
-          points={line.values.map((v, i) => `${x(mhz[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
+          key={line.color + (line.dashed ? ' dashed' : '')}
+          points={line.values.map((v, i) => `${x((line.mhz ?? mhz)[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
           fill="none"
           stroke={line.color}
-          strokeWidth={2}
+          strokeWidth={line.dashed ? 1.6 : 2}
+          strokeDasharray={line.dashed ? '4 2.5' : undefined}
         />
       ))}
       <text x={EDGE.left} y={H - 6} className="plot-label">{first.toFixed(digits)}</text>
@@ -68,15 +73,30 @@ function niceStep(range: number): number {
   return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
 }
 
-export function SweepCharts({ points, toLine, matchedBy, markerMHz }: SweepChartsProps) {
+/** How far a real antenna landed from its model, and what to do about it. */
+function describeShift(shiftMHz: number): string {
+  const kHz = Math.round(Math.abs(shiftMHz) * 1000);
+  if (kHz < 1) return 'right where the model put it.';
+  return `${kHz} kHz ${shiftMHz > 0 ? 'higher, so the real one acts a little short.' : 'lower, so the real one acts a little long.'}`;
+}
+
+export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: SweepChartsProps) {
   const mhz = points.map(p => p.frequencyMHz);
   const atLine = points.map(p => toLine(p.impedance, p.frequencyMHz));
   const r = atLine.map(z => z.R);
   const x = atLine.map(z => z.X);
   const ratios = points.map((_, i) => swr({ R: r[i], X: x[i] }));
 
+  // Only the part of the measurement that falls inside the sweep can be drawn.
+  const real = measured.filter(p => p.frequencyMHz >= mhz[0] && p.frequencyMHz <= mhz[mhz.length - 1]);
+  const realMhz = real.map(p => p.frequencyMHz);
+  const realSwr = real.map(p => swr(p.impedance));
+  const realR = real.map(p => p.impedance.R);
+  const realX = real.map(p => p.impedance.X);
+  const realBest = realSwr.length > 0 ? realSwr.indexOf(Math.min(...realSwr)) : -1;
+
   const best = ratios.indexOf(Math.min(...ratios));
-  const top = Math.min(10, Math.max(3, Math.ceil(Math.max(...ratios)))); // SWR scale: 3 to 10
+  const top = Math.min(10, Math.max(3, Math.ceil(Math.max(...ratios, ...realSwr)))); // SWR scale: 3 to 10
   const swrTicks = top <= 5 ? Array.from({ length: top }, (_, i) => i + 1) : [1, 2, 3, 5, top].filter((t, i, all) => all.indexOf(t) === i);
 
   // Width of the stretch around the best point that stays under 2:1.
@@ -90,10 +110,15 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz }: SweepChart
   const cross = x.findIndex((v, i) => i > 0 && v >= 0 !== x[i - 1] >= 0);
   const resonance = cross > 0 ? mhz[cross - 1] + ((mhz[cross] - mhz[cross - 1]) * -x[cross - 1]) / (x[cross] - x[cross - 1]) : null;
 
-  const step = niceStep(Math.max(40, Math.max(...r, ...x) - Math.min(0, ...r, ...x)));
-  const low = Math.floor(Math.min(0, ...r, ...x) / step) * step;
-  const high = Math.ceil(Math.max(step, ...r, ...x) / step) * step;
+  const all = [...r, ...x, ...realR, ...realX];
+  const step = niceStep(Math.max(40, Math.max(...all) - Math.min(0, ...all)));
+  const low = Math.floor(Math.min(0, ...all) / step) * step;
+  const high = Math.ceil(Math.max(step, ...all) / step) * step;
   const zTicks = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
+
+  // The sweep point nearest the frequency at the top of the page, if the sweep covers it.
+  const nearest = mhz.reduce((found, f, i) => (Math.abs(f - markerMHz) < Math.abs(mhz[found] - markerMHz) ? i : found), 0);
+  const marker = markerMHz >= mhz[0] && markerMHz <= mhz[mhz.length - 1] ? atLine[nearest] : null;
 
   return (
     <div className="space-y-3">
@@ -102,12 +127,18 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz }: SweepChart
           <h3 className="font-medium text-gray-300">SWR (50 Ω)</h3>
           <span className="mono text-emerald-400">Best {ratios[best].toFixed(2)} at {mhz[best].toFixed(3)} MHz</span>
         </div>
-        <Chart mhz={mhz} lines={[{ color: '#34d399', values: ratios }]} low={1} high={top} ticks={swrTicks} marker={markerMHz} />
+        <Chart mhz={mhz} lines={[{ color: '#34d399', values: ratios }, ...(real.length > 1 ? [{ color: '#f1f5f9', values: realSwr, mhz: realMhz, dashed: true }] : [])]} low={1} high={top} ticks={swrTicks} marker={markerMHz} />
         <p className="text-gray-400">
           {ratios[best] > 2
             ? 'SWR never drops below 2:1 in this range.'
             : `2:1 bandwidth: ${runsOffChart ? 'at least ' : ''}${((mhz[to] - mhz[from]) * 1000).toFixed(0)} kHz`}
         </p>
+        {real.length > 1 && (
+          <p className="text-gray-200">
+            Yours: best {realSwr[realBest].toFixed(2)} at {realMhz[realBest].toFixed(3)} MHz, {describeShift(realMhz[realBest] - mhz[best])}
+          </p>
+        )}
+        {measured.length > 0 && real.length < 2 && <p className="text-amber-200">Your measurement does not overlap this sweep. Press "Sweep the same range" below.</p>}
       </section>
 
       <section className="panel">
@@ -117,8 +148,22 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz }: SweepChart
           </h3>
           <span className="mono text-sky-300">{resonance ? `Resonant at ${resonance.toFixed(3)} MHz` : 'No resonance in range'}</span>
         </div>
-        <Chart mhz={mhz} lines={[{ color: '#38bdf8', values: r }, { color: '#fb7185', values: x }]} low={low} high={high} ticks={zTicks} marker={markerMHz} />
+        <Chart
+          mhz={mhz}
+          lines={[
+            { color: '#38bdf8', values: r },
+            { color: '#fb7185', values: x },
+            ...(real.length > 1 ? [{ color: '#bae6fd', values: realR, mhz: realMhz, dashed: true }, { color: '#fecdd3', values: realX, mhz: realMhz, dashed: true }] : []),
+          ]}
+          low={low} high={high} ticks={zTicks} marker={markerMHz} />
         {matchedBy && <p className="text-gray-400">Shown on the coax side of an ideal {matchedBy}.</p>}
+        {real.length > 1 && <p className="text-gray-400">Solid is the model. Dashed is your measurement.</p>}
+      </section>
+
+      <section className="panel">
+        <h3 className="mb-1 font-medium text-gray-300">Smith chart</h3>
+        <SmithChart model={atLine} measured={real.map(p => p.impedance)} marker={marker} />
+        <p className="text-gray-400">The center is a perfect match, and the green dashes are 2:1. The line runs from {mhz[0].toFixed(2)} to {mhz[mhz.length - 1].toFixed(2)} MHz. The amber dot is {markerMHz} MHz.</p>
       </section>
     </div>
   );

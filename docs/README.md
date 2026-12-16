@@ -10,7 +10,10 @@ Everything runs on your own computer. Nothing gets uploaded, and there's no acco
 
 ## What you can model
 
-Dipoles and inverted-Vs, delta loops, Moxons, Yagis from 2 to 7 elements, inverted-Ls, end-fed half waves, verticals (1/4, 1/2 and 5/8 wave), random wires, and rhombics.
+- **Wires:** dipoles and inverted-Vs, off-center-fed dipoles, fan dipoles, end-fed half waves, random wires
+- **Verticals:** 1/4, 1/2 and 5/8 wave, J-poles, inverted-Ls
+- **Loops:** delta loop
+- **Beams:** Yagis from 2 to 7 elements, Moxon, hex beam, cubical quad, rhombic
 
 Yes, rhombics. Tell it how much land you have, or how many wavelengths you want on each leg, and it works out the shape. It also tells you how much of your power the resistor has to eat, which is usually the bad news.
 
@@ -25,7 +28,15 @@ Real antennas aren't all bare 14 gauge copper, so there are 76 choices:
 
 Insulated wire comes with a velocity factor. If you've measured yours, type it in and the program will use your number.
 
-You also get SWR sweeps, a check of how the antenna does on other bands, a tuner calculator, a quarter-wave match, coax loss and ferrite chokes. Work in feet and inches or in metric. The Units menu is at the top.
+## What else it does
+
+- **Tune it for me.** Pick what you want (low SWR, more gain, quiet off the back) and tick what it's allowed to change. It tries up to 160 versions and shows you before and after. If you liked it better before, there's a button for that.
+- **Compare with the real thing.** Open the .s1p file from your NanoVNA and it's drawn right over the model, on the SWR chart and on a Smith chart. Measured it from the shack? Tell it what coax you used and how long it is, and it takes the coax back out.
+- **Share it.** The whole design fits in the link. Post it, email it, and whoever opens it sees your antenna. You can save designs in your browser, too.
+- **Pick your dirt.** Salt water, sand, rock, farmland, city, or your own figures. If you're putting up a vertical, this matters more than you'd think.
+- **The usual tools.** SWR sweeps, how it does on other bands, a tuner calculator, a quarter-wave match, coax loss and ferrite chokes.
+
+Work in feet and inches or in metric. The Units menu is at the top.
 
 If you already use 4nec2, EZNEC or xnec2c, hit "Export .NEC" and take your antenna with you. It's the exact file the engine solved. (That file is always in meters, because NEC insists.)
 
@@ -36,14 +47,18 @@ Farther than a guess. Not as far as an antenna analyzer.
 **What's been checked**
 
 - The engine is `nec2c`. The browser version was run against two regular builds of it on 18 sample antennas, and they agreed, give or take rounding.
-- The rhombic was compared with L. B. Cebik's published design on five bands. It lands within 0.6 dB and 1 degree. That check runs again with every `npm test`.
+- The rhombic was compared with L. B. Cebik's published design on five bands. It lands within 0.6 dB and 1 degree.
+- The cubical quad was compared with Cebik's, too. Same gain, within 2 ohms on the feedpoint.
+- A 2 meter J-pole in 1/2 inch copper pipe comes out within an inch and a half of one that people have been building for years.
+- All of those checks run again with every `npm test`.
 
 **What to take with a grain of salt**
 
 - **Field wire.** WD-1 and WD-1A have steel strands in them. I couldn't find measured RF loss figures, so the loss is calculated from how the wire is built. Figure 15% either way. If you have real measurements, I'd love to see them.
 - **Galvanized conduit.** Zinc thickness and steel both vary. Yours will be different, mostly below 10 MHz.
 - **Insulation.** NEC-2 only knows bare wire, so insulation is faked with a slightly fatter wire and some added inductance. The velocity factors are calculated, not measured.
-- **Your dirt.** "Average ground" means a dielectric constant of 13 and conductivity of 0.005 S/m. Your yard didn't read the book.
+- **Your dirt.** The soil figures are the ones in the ARRL Antenna Book. Your yard didn't read the book.
+- **Hex beam gain.** This model says about 4.7 dBi in free space. Makers advertise 5.3 to 5.9. I'd believe the lower one until you've measured it.
 - **Transformers, coils and tuners** are treated as perfect. Real ones get warm.
 - **Choke numbers** are estimates. The Choke tab says where each one comes from.
 
@@ -82,12 +97,12 @@ npm run deploy    # updates the live site
 
 Follow it in the order it runs:
 
-1. `src/App.tsx` is the main screen. It holds the settings.
-2. `src/model/buildModel.ts` takes the recipe from `templates.ts` and the material from `conductors.ts` and makes a list of wires. `rhombic.ts` does the rhombic math.
+1. `src/App.tsx` is the main screen. It holds the settings. `designLink.ts` packs them into the link.
+2. `src/model/buildModel.ts` takes the recipe from `templates.ts` or `moreTemplates.ts` and the material from `conductors.ts` and makes a list of wires. `rhombic.ts` does the rhombic math.
 3. `src/model/necDeck.ts` writes those wires out as a NEC-2 input file, called a "deck". The name goes back to punch cards.
 4. `src/solver/` runs NEC-2 on the deck in the background, so the screen doesn't freeze.
 5. `src/model/necOutput.ts` reads the numbers back out of NEC's report.
-6. `src/model/analysis.ts` turns them into SWR, gain and front-to-back.
+6. `src/model/analysis.ts` turns them into SWR, gain and front-to-back. `optimize.ts` is the part that tunes, and `touchstone.ts` reads the NanoVNA files.
 7. `src/components/` draws it all.
 
 Every file starts with what it does and what the jargon means.

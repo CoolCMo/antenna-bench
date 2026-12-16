@@ -30,6 +30,12 @@ export interface Feed {
 // The | symbol means "one of these".
 export type Ground = 'free' | 'perfect' | 'real';
 
+/** Real ground, described by two numbers. See soil.ts. */
+export interface Soil {
+  dielectric: number;
+  conductivity: number; // siemens per meter
+}
+
 /** A resistor placed in one segment, such as the one that terminates a rhombic. */
 export interface Resistor {
   tag: number;
@@ -53,7 +59,9 @@ export interface AntennaModel {
   feed: Feed;
   resistors: Resistor[]; // an empty list for most antennas
   ground: Ground;
+  soil: Soil; // used only when ground is 'real'
   frequencyMHz: number;
+  cutForMHz?: number; // the segments are short enough up to here. Normally frequencyMHz.
   /** A function, because the resistance of metal changes with frequency. */
   loadingAt: (frequencyMHz: number) => Loading;
 }
