@@ -1,6 +1,6 @@
 // analysis.ts - turns raw NEC numbers into the figures hams talk about.
 
-import type { AntennaModel, Impedance, Pattern, PointResult, Wire } from '../types';
+import type { AntennaModel, Check, Feed, Impedance, Pattern, PointResult, Wire } from '../types';
 import { wavelengthMeters } from './units';
 
 /**
@@ -62,16 +62,101 @@ export function wireLength(w: Wire): number {
   return Math.hypot(w.x2 - w.x1, w.y2 - w.y1, w.z2 - w.z1);
 }
 
-/** The middle of the segment the transmitter connects to. */
-export function feedPosition(model: AntennaModel): { x: number; y: number; z: number } {
-  const w = model.wires.find(wire => wire.tag === model.feed.tag) ?? model.wires[0];
-  const t = (model.feed.segment - 0.5) / w.segments; // how far along the wire, 0 to 1
+/** The middle of one segment, such as the feedpoint or a terminating resistor. */
+export function segmentPosition(model: AntennaModel, spot: Feed): { x: number; y: number; z: number } {
+  const w = model.wires.find(wire => wire.tag === spot.tag) ?? model.wires[0];
+  const t = (spot.segment - 0.5) / w.segments; // how far along the wire, 0 to 1
   return { x: w.x1 + (w.x2 - w.x1) * t, y: w.y1 + (w.y2 - w.y1) * t, z: w.z1 + (w.z2 - w.z1) * t };
 }
 
-export interface Check {
-  level: 'error' | 'warn' | 'ok';
-  text: string;
+/** What sits between the antenna and the coax. */
+export interface Matching {
+  /** Impedance step-down: 49 means a 49:1 transformer, 1 means none. A list means
+   *  "pick whichever of these gives the lowest SWR". */
+  transformer: number | number[];
+  baseCoil?: boolean; // use a tapped coil at the base instead, as 5/8-wave verticals do
+}
+
+/** A tapped coil, with the values worked out for one antenna. */
+export interface BaseCoil {
+  henries: number; // cancels the antenna's reactance
+  ratio: number; // the tap acts as a transformer: antenna resistance over coax impedance
+}
+
+/** Design the coil. It only works on an antenna with negative (capacitive) reactance. */
+export function designBaseCoil(z: Impedance, frequencyMHz: number, z0 = 50): BaseCoil | null {
+  if (z.X >= 0) return null;
+  return { henries: -z.X / (2 * Math.PI * frequencyMHz * 1e6), ratio: z.R / z0 };
+}
+
+/** The matching parts, once they have been chosen for one antenna at one frequency. */
+export interface MatchingParts {
+  transformer: number;
+  coil: BaseCoil | null;
+}
+
+export function designMatching(z: Impedance, frequencyMHz: number, matching: Matching): MatchingParts {
+  const choices = [matching.transformer].flat(); // a single number becomes a list of one
+  const swrWith = (n: number) => swr({ R: z.R / n, X: z.X / n });
+  const transformer = choices.reduce((best, n) => (swrWith(n) < swrWith(best) ? n : best));
+  return { transformer, coil: matching.baseCoil ? designBaseCoil(z, frequencyMHz) : null };
+}
+
+/** Impedance seen by the coax. The transformer or coil is treated as perfect. */
+export function lineSide(z: Impedance, frequencyMHz: number, parts: MatchingParts): Impedance {
+  if (parts.coil) {
+    const coilX = 2 * Math.PI * frequencyMHz * 1e6 * parts.coil.henries;
+    return { R: z.R / parts.coil.ratio, X: (z.X + coilX) / parts.coil.ratio };
+  }
+  return { R: z.R / parts.transformer, X: z.X / parts.transformer };
+}
+
+/** The matching parts in words, or null if the coax connects straight to the antenna. */
+export function describeMatching(parts: MatchingParts): string | null {
+  if (parts.coil) return `${(parts.coil.henries * 1e6).toPrecision(3)} µH tapped coil`;
+  return parts.transformer > 1 ? `${parts.transformer}:1 transformer` : null;
+}
+
+/** One way to build an L-network: two parts that match any impedance to the coax. */
+export interface LNetwork {
+  shuntAcross: 'antenna' | 'coax'; // which side the part to ground goes on
+  seriesX: number; // ohms. Positive means a coil, negative a capacitor.
+  shuntX: number;
+}
+
+/**
+ * Both L-networks that match z to the coax. This is what an antenna tuner does.
+ * The part to ground goes on whichever side has the higher resistance.
+ */
+export function designLNetworks(z: Impedance, z0 = 50): LNetwork[] {
+  const found: LNetwork[] = [];
+  const size = z.R * z.R + z.X * z.X;
+  if (z.R <= 0) return found;
+
+  // Part to ground across the antenna. Work in admittance (1/Z): G and B.
+  const G = z.R / size;
+  const B = -z.X / size;
+  if (G < 1 / z0) {
+    const target = Math.sqrt(G / z0 - G * G); // total B that leaves exactly z0 ohms of resistance
+    for (const total of [target, -target]) {
+      const reactanceLeft = -total / (G * G + total * total);
+      found.push({ shuntAcross: 'antenna', shuntX: -1 / (total - B), seriesX: -reactanceLeft });
+    }
+  }
+  // Part to ground across the coax.
+  if (z.R < z0) {
+    const total = Math.sqrt(z.R * (z0 - z.R));
+    for (const x of [total, -total]) {
+      found.push({ shuntAcross: 'coax', seriesX: x - z.X, shuntX: -(z.R * z.R + x * x) / x });
+    }
+  }
+  return found;
+}
+
+/** A reactance as a real part: "1.25 µH" for a coil or "330 pF" for a capacitor. */
+export function partValue(ohms: number, frequencyMHz: number): string {
+  const omega = 2 * Math.PI * frequencyMHz * 1e6;
+  return ohms >= 0 ? `${((ohms / omega) * 1e6).toPrecision(3)} µH coil` : `${Number((-1e12 / (omega * ohms)).toPrecision(3))} pF capacitor`;
 }
 
 /** Look for geometry that NEC-2 cannot handle, or handles badly. */
@@ -92,13 +177,13 @@ export function checkModel(model: AntennaModel): Check[] {
     if (segment > wl * 0.1) {
       checks.push({ level: 'warn', text: `${name}: segments are longer than 0.1 λ. Increase segments.` });
     }
-    if (segment < w.radius * 4) {
-      checks.push({ level: 'warn', text: `${name}: segments are under 4 times the wire radius. Use fewer segments or thinner wire.` });
+    if (segment < w.radius * 2) {
+      checks.push({ level: 'warn', text: `${name}: segments are under twice its radius. Use fewer segments or something thinner.` });
     }
   }
 
   if (checks.length === 0) {
-    checks.push({ level: 'ok', text: `All ${model.wires.length} wires pass: clear of the ground, and segment sizes suit NEC-2.` });
+    checks.push({ level: 'ok', text: 'Every wire is clear of the ground, and the segment sizes suit NEC-2.' });
   }
   return checks;
 }

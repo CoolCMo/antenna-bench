@@ -6,7 +6,8 @@
 //     GW       geometry: one straight wire
 //     GE       end of geometry
 //     GN       ground type
-//     LD       loading, used here for the resistance of copper
+//     LD       loading: the resistance of the metal, the effect of insulation, and
+//              any terminating resistor. LD -1 wipes out earlier ones.
 //     EK       extended kernel: better math for fairly fat wire
 //     EX       excitation: where the transmitter connects
 //     FR       frequency, or a list of frequencies
@@ -19,7 +20,6 @@
 
 import type { AntennaModel } from '../types';
 
-export const COPPER_CONDUCTIVITY = 5.8e7; // siemens per meter
 export const REAL_GROUND = { dielectric: 13, conductivity: 0.005 }; // "average" soil
 
 /** Angles to report. Free space needs a full sphere; over ground, the top half. */
@@ -27,6 +27,19 @@ export function patternGrid(ground: AntennaModel['ground']) {
   return ground === 'free'
     ? { thetaStep: 2, thetaCount: 91, phiStep: 5, phiCount: 72 } // 0 to 180 degrees
     : { thetaStep: 1, thetaCount: 91, phiStep: 5, phiCount: 72 }; // 0 to 90 degrees
+}
+
+/** The LD cards. They depend on frequency, so a sweep writes them again at each step. */
+function loadingCards(model: AntennaModel, frequencyMHz: number): string[] {
+  const loading = model.loadingAt(frequencyMHz);
+  const number = (n: number) => n.toExponential(4).toUpperCase(); // such as 5.8000E+7
+  const cards = [
+    loading.kind === 'metal'
+      ? `LD 5 0 0 0 ${number(loading.conductivity)}` // type 5: conductivity
+      : `LD 2 0 0 0 ${number(loading.ohms)} ${number(loading.henries)} 0`, // type 2: per meter
+  ];
+  for (const r of model.resistors) cards.push(`LD 4 ${r.tag} ${r.segment} ${r.segment} ${r.ohms} 0`); // type 4: a part
+  return cards;
 }
 
 /** The cards that describe the antenna and its surroundings. */
@@ -47,7 +60,6 @@ function modelCards(model: AntennaModel): string[] {
   if (model.ground === 'perfect') cards.push('GN 1');
   if (model.ground === 'real') cards.push(`GN 2 0 0 0 ${REAL_GROUND.dielectric} ${REAL_GROUND.conductivity}`);
 
-  cards.push(`LD 5 0 0 0 ${COPPER_CONDUCTIVITY.toExponential(3).toUpperCase()}`);
   cards.push('EK');
   cards.push(`EX 0 ${model.feed.tag} ${model.feed.segment} 0 1 0`); // 1 volt at the feed
   return cards;
@@ -58,6 +70,7 @@ export function pointDeck(model: AntennaModel): string {
   const g = patternGrid(model.ground);
   return [
     ...modelCards(model),
+    ...loadingCards(model, model.frequencyMHz),
     `FR 0 1 0 0 ${model.frequencyMHz.toFixed(5)} 0`,
     // 1001 asks for vertical, horizontal and total gain, plus the average gain.
     // The + 1 repeats 0 degrees as 360, closing the circle so NEC averages correctly.
@@ -69,6 +82,10 @@ export function pointDeck(model: AntennaModel): string {
 
 /** A deck that steps through many frequencies and reports impedance only. */
 export function sweepDeck(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): string {
-  const increment = (stopMHz - startMHz) / (steps - 1);
-  return [...modelCards(model), `FR 0 ${steps} 0 0 ${startMHz.toFixed(6)} ${increment.toFixed(8)}`, 'XQ', 'EN', ''].join('\n');
+  const cards = modelCards(model);
+  for (let i = 0; i < steps; i++) {
+    const mhz = startMHz + ((stopMHz - startMHz) * i) / (steps - 1);
+    cards.push('LD -1', ...loadingCards(model, mhz), `FR 0 1 0 0 ${mhz.toFixed(6)} 0`, 'XQ');
+  }
+  return [...cards, 'EN', ''].join('\n');
 }

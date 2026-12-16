@@ -8,6 +8,7 @@
 // the slider used to be is useless, so the old worker is stopped and replaced.
 
 import type { AntennaModel, PointResult, SweepPoint } from '../types';
+import { atFrequency } from '../model/buildModel';
 import { patternGrid, pointDeck, sweepDeck } from '../model/necDeck';
 import { parsePoint, parseSweep } from '../model/necOutput';
 import type { WorkerReply } from './necWorker';
@@ -39,7 +40,8 @@ class NecRunner {
     });
   }
 
-  private stop(): void {
+  /** Abandon the current job. Its promise is simply never answered. */
+  stop(): void {
     this.worker?.terminate(); // ?. means "only if it exists"
     this.worker = null;
     this.busy = false;
@@ -49,10 +51,11 @@ class NecRunner {
 // Separate runners, so a long sweep never holds up the live display.
 const pointRunner = new NecRunner();
 const sweepRunner = new NecRunner();
+const bandRunner = new NecRunner();
 
 export async function solvePoint(model: AntennaModel): Promise<PointResult> {
   const report = await pointRunner.run(pointDeck(model));
-  return parsePoint(report, patternGrid(model.ground));
+  return parsePoint(report, patternGrid(model.ground), model.resistors);
 }
 
 export async function solveSweep(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): Promise<SweepPoint[]> {
@@ -62,4 +65,24 @@ export async function solveSweep(model: AntennaModel, startMHz: number, stopMHz:
     ...point,
     frequencyMHz: startMHz + ((stopMHz - startMHz) * i) / (steps - 1),
   }));
+}
+
+/** Stop a sweep that nobody needs any more. */
+export function cancelSweep(): void {
+  sweepRunner.stop();
+}
+
+/**
+ * Solve the same physical antenna on several frequencies, one after another.
+ * onResult is called as each answer arrives, so the table can fill in as it goes.
+ * isCancelled lets the page stop the work early.
+ */
+export async function solveBands(model: AntennaModel, megahertz: number[], onResult: (result: PointResult) => void, isCancelled: () => boolean): Promise<void> {
+  for (const mhz of megahertz) {
+    if (isCancelled()) return;
+    const there = atFrequency(model, mhz);
+    const report = await bandRunner.run(pointDeck(there));
+    if (isCancelled()) return;
+    onResult(parsePoint(report, patternGrid(there.ground), there.resistors));
+  }
 }

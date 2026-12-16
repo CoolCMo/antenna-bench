@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from 'react';
 import type { Impedance } from '../types';
-import { swr } from '../model/analysis';
+import { designLNetworks, partValue, swr } from '../model/analysis';
 import { analyzeLine, COAX_TYPES } from '../model/coax';
 import { chokeImpedance, FERRITE_CORES, FERRITE_MIXES, turnsFor } from '../model/ferrite';
 import { formatImpedance, formatLength, metersTo, toMeters, wavelengthMeters, type Units } from '../model/units';
@@ -19,13 +19,22 @@ export function Row({ label, children }: { label: string; children: ReactNode })
   );
 }
 
+interface Option {
+  id: string;
+  name: string;
+  group?: string; // options that share a group are listed under its heading
+}
+
 /** A labeled drop-down list. */
-export function Select({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void }) {
+export function Select({ label, value, options, onChange }: { label: string; value: string; options: Option[]; onChange: (id: string) => void }) {
+  // A Set keeps only one of each, so this lists every heading once, in order.
+  const groups = [...new Set(options.map(o => o.group ?? ''))];
+  const list = (group: string) => options.filter(o => (o.group ?? '') === group).map(o => <option key={o.id} value={o.id}>{o.name}</option>);
   return (
     <label className="block text-gray-400">
       <span className="mb-1 block">{label}</span>
       <select value={value} onChange={e => onChange(e.target.value)} className="field">
-        {options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+        {groups.map(group => (group ? <optgroup key={group} label={group}>{list(group)}</optgroup> : list(group)))}
       </select>
     </label>
   );
@@ -68,6 +77,43 @@ export function MatchCalculator({ frequencyMHz, antennaZ, units }: { frequencyMH
         <Row label="½ λ of this coax">{formatLength(units, quarter * 2 * vf)}</Row>
       </div>
       <p className="text-gray-400">This matches resistance only. Tune the antenna to resonance (X near 0) first.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tuner: an L-network, two parts that match any impedance to 50 ohms
+// ---------------------------------------------------------------------------
+export function TunerCalculator({ frequencyMHz, feedZ }: { frequencyMHz: number; feedZ: Impedance | null }) {
+  const [followAntenna, setFollowAntenna] = useState(true);
+  const [typedR, setTypedR] = useState(100);
+  const [typedX, setTypedX] = useState(-50);
+  const z = followAntenna && feedZ ? feedZ : { R: typedR, X: typedX };
+  const networks = designLNetworks(z);
+
+  return (
+    <div className="panel space-y-2.5">
+      <h3 className="font-semibold text-gray-200">L-network (what a tuner does)</h3>
+      <label className="flex cursor-pointer items-center gap-2 text-gray-300">
+        <input type="checkbox" checked={followAntenna} onChange={e => setFollowAntenna(e.target.checked)} />
+        Use the feedpoint of the antenna on screen
+      </label>
+      {!followAntenna && (
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField label="Antenna R (Ω)" value={typedR} min={0.1} max={20000} onChange={setTypedR} />
+          <NumberField label="Antenna X (Ω)" value={typedX} min={-20000} max={20000} onChange={setTypedX} />
+        </div>
+      )}
+      <Row label="Impedance to match">{formatImpedance(z)}</Row>
+      {networks.map((n, i) => (
+        <div key={i} className="space-y-1 border-t border-gray-800 pt-2">
+          <Row label="In series">{partValue(n.seriesX, frequencyMHz)}</Row>
+          <Row label={`To ground, at the ${n.shuntAcross}`}>{partValue(n.shuntX, frequencyMHz)}</Row>
+        </div>
+      ))}
+      <p className="text-gray-400">
+        Any one of these gives 1:1 at {frequencyMHz} MHz. They connect straight to the feedpoint, with no transformer. Parts are treated as perfect; real coils add loss, most of all when the mismatch is large.
+      </p>
     </div>
   );
 }

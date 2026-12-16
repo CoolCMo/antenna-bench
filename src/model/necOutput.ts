@@ -3,7 +3,7 @@
 // The report was designed for a line printer in 1980: pages of columns with
 // headings. We look for the headings, then read the columns under them.
 
-import type { Impedance, Pattern, PointResult, SweepPoint } from '../types';
+import type { Impedance, Pattern, PointResult, Resistor, SweepPoint } from '../types';
 
 /** Split a line into its columns. /\s+/ is a pattern meaning "any run of spaces". */
 function columns(line: string): string[] {
@@ -40,7 +40,34 @@ function requireResults(points: SweepPoint[], report: string): void {
   throw new Error(`NEC-2 rejected this model. ${complaint ? columns(complaint).join(' ') : 'It gave no reason.'}`);
 }
 
-export function parsePoint(report: string, grid: Omit<Pattern, 'gain'>): PointResult {
+/**
+ * Share of the transmitter's power that turns to heat in the resistors.
+ * NEC lists the current in every segment. Power is half the peak current squared,
+ * times the resistance.
+ */
+function readResistorPct(lines: string[], resistors: Resistor[]): number {
+  if (resistors.length === 0) return 0;
+  const inputRow = lines[lines.findIndex(line => line.includes('ANTENNA INPUT PARAMETERS')) + 3];
+  const inputPower = Number(inputRow.slice(12).match(/-?\d\.\d+E[+-]\d+/g)?.[8]);
+
+  const seen: Record<number, number> = {}; // how many segments of each wire so far
+  let watts = 0;
+  const start = lines.findIndex(line => line.includes('CURRENTS AND LOCATION'));
+  for (let i = start + 5; i < lines.length; i++) {
+    const row = lines[i].match(/^\s*\d+\s+(\d+)\s/);
+    if (!row) break; // the end of the table
+    const tag = Number(row[1]);
+    seen[tag] = (seen[tag] ?? 0) + 1;
+    const part = resistors.find(r => r.tag === tag && r.segment === seen[tag]);
+    if (part) {
+      const amps = Number(lines[i].match(/-?\d\.\d+E[+-]\d+/g)?.[2]); // real, imaginary, SIZE
+      watts += 0.5 * amps * amps * part.ohms;
+    }
+  }
+  return (100 * watts) / inputPower;
+}
+
+export function parsePoint(report: string, grid: Omit<Pattern, 'gain'>, resistors: Resistor[] = []): PointResult {
   const lines = report.split('\n');
   const points = readImpedances(lines);
   requireResults(points, report);
@@ -63,7 +90,7 @@ export function parsePoint(report: string, grid: Omit<Pattern, 'gain'>): PointRe
   const average = report.match(/AVERAGE POWER GAIN:\s*(\S+).*\(\+?([\d.]+)\)\*PI/);
   const radiatedPct = average ? (Number(average[1]) * Number(average[2]) * 100) / 4 : NaN;
 
-  return { ...points[0], efficiencyPct, radiatedPct, pattern: { ...grid, gain } };
+  return { ...points[0], efficiencyPct, radiatedPct, resistorPct: readResistorPct(lines, resistors), pattern: { ...grid, gain } };
 }
 
 export function parseSweep(report: string): SweepPoint[] {

@@ -1,14 +1,28 @@
 // report.ts - builds the printable report as a small web page.
 
 import type { AntennaModel, PointResult } from '../types';
-import { findPeak, frontToBack, swr, wireLength } from './analysis';
-import type { Template } from './templates';
+import { describeMatching, findPeak, frontToBack, lineSide, swr, wireLength, type MatchingParts } from './analysis';
+import type { Conductor } from './conductors';
+import type { Fact, Template } from './templates';
 import { formatImpedance, formatLength, wavelengthMeters, type Units } from './units';
 
 const GROUND_NAMES = { free: 'Free space', perfect: 'Perfect ground', real: 'Average ground (εr 13, 0.005 S/m)' };
 
-export function reportHtml(template: Template, model: AntennaModel, result: PointResult, awg: number, units: Units): string {
-  const ratio = template.transformer ?? 1;
+/** Everything the report shows. Passed as one object so the order cannot be mixed up. */
+export interface ReportData {
+  template: Template;
+  model: AntennaModel;
+  result: PointResult;
+  conductor: Conductor;
+  velocityFactor: number;
+  facts: Fact[];
+  matching: MatchingParts;
+  units: Units;
+}
+
+export function reportHtml({ template, model, result, conductor, velocityFactor, facts, matching, units }: ReportData): string {
+  const matchedBy = describeMatching(matching);
+  const lineZ = lineSide(result.impedance, model.frequencyMHz, matching);
   const z = result.impedance;
   const peak = findPeak(result.pattern);
   const row = (name: string, value: string) => `<tr><th>${name}</th><td>${value}</td></tr>`;
@@ -33,15 +47,20 @@ export function reportHtml(template: Template, model: AntennaModel, result: Poin
 <h2>Setup</h2><table>
 ${row('Frequency', `${model.frequencyMHz} MHz (wavelength ${formatLength(units, wavelengthMeters(model.frequencyMHz))})`)}
 ${row('Ground', GROUND_NAMES[model.ground])}
-${row('Wire', `${awg} AWG bare copper`)}
+${row('Element', `${conductor.group}: ${conductor.name}`)}
+${velocityFactor < 1 ? row('Velocity factor', velocityFactor.toFixed(3)) : ''}
+</table>
+<h2>Dimensions</h2><table>
+${facts.map(f => row(f.label, f.text ?? formatLength(units, f.meters ?? 0))).join('')}
 </table>
 <h2>Results</h2><table>
 ${row('Feedpoint impedance', formatImpedance(z))}
-${ratio > 1 ? row(`After an ideal ${ratio}:1 transformer`, formatImpedance({ R: z.R / ratio, X: z.X / ratio })) : ''}
-${row('SWR (50 Ω)', `${swr({ R: z.R / ratio, X: z.X / ratio }).toFixed(2)}:1`)}
+${matchedBy ? row(`After an ideal ${matchedBy}`, formatImpedance(lineZ)) : ''}
+${row('SWR (50 Ω)', `${swr(lineZ).toFixed(2)}:1`)}
 ${row('Peak gain', `${peak.gain.toFixed(2)} dBi at ${peak.elevation}° elevation, ${peak.phi}° azimuth`)}
 ${row('Front-to-back', `${frontToBack(result.pattern, peak).toFixed(1)} dB`)}
-${row('Wire efficiency', `${result.efficiencyPct.toFixed(1)}%`)}
+${row('Lost as heat in the element', `${(100 - result.efficiencyPct - result.resistorPct).toFixed(1)}%`)}
+${result.resistorPct > 0 ? row('Absorbed by the terminating resistor', `${result.resistorPct.toFixed(0)}%`) : ''}
 </table>
 <h2>Wires</h2><p>End coordinates are in meters: X forward, Y sideways, Z up.</p>
 <table class="wires"><tr><th>#</th><th>Name</th><th>Length</th><th>X1</th><th>Y1</th><th>Z1</th><th>X2</th><th>Y2</th><th>Z2</th><th>Segments</th></tr>${wires}</table>

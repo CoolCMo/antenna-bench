@@ -30,13 +30,38 @@ export interface Feed {
 // The | symbol means "one of these".
 export type Ground = 'free' | 'perfect' | 'real';
 
+/** A resistor placed in one segment, such as the one that terminates a rhombic. */
+export interface Resistor {
+  tag: number;
+  segment: number;
+  ohms: number;
+}
+
+/**
+ * How the metal and its insulation affect the current. Either NEC-2 works it out from
+ * the conductivity, or we give it resistance and inductance for each meter of wire.
+ * "kind" says which one it is, so the program can tell them apart.
+ */
+export type Loading =
+  | { kind: 'metal'; conductivity: number }
+  | { kind: 'perMeter'; ohms: number; henries: number };
+
 /** Everything the solver needs to know about one antenna. */
 export interface AntennaModel {
   title: string;
   wires: Wire[];
   feed: Feed;
+  resistors: Resistor[]; // an empty list for most antennas
   ground: Ground;
   frequencyMHz: number;
+  /** A function, because the resistance of metal changes with frequency. */
+  loadingAt: (frequencyMHz: number) => Loading;
+}
+
+/** A finding about a model: something wrong, something doubtful, or all clear. */
+export interface Check {
+  level: 'error' | 'warn' | 'ok';
+  text: string;
 }
 
 /** Feedpoint impedance: R is resistance, X is reactance, both in ohms. */
@@ -62,7 +87,8 @@ export interface Pattern {
 export interface PointResult {
   frequencyMHz: number;
   impedance: Impedance;
-  efficiencyPct: number; // power not lost as heat in the wire itself
+  efficiencyPct: number; // power not lost in the wire or in a resistor
+  resistorPct: number; // power turned to heat in a terminating resistor
   radiatedPct: number; // power that gets away: not lost in the wire OR the ground
   pattern: Pattern;
 }

@@ -21,9 +21,9 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { AntennaModel, Pattern, Wire } from '../types';
-import { feedPosition, plotRadius } from '../model/analysis';
+import { plotRadius, segmentPosition } from '../model/analysis';
 
 type Point3 = [number, number, number];
 
@@ -137,8 +137,19 @@ function FitCamera({ view, fitKey }: { view: View; fitKey: string }) {
   const size = useThree(state => state.size);
   const invalidate = useThree(state => state.invalidate);
 
+  // What the camera was last aimed at. A ref remembers a value between redraws.
+  const aimed = useRef({ key: '', radius: 0 });
+  const key = `${fitKey} ${size.width} ${size.height}`;
+
   useEffect(() => {
     if (!controls || !(camera instanceof THREE.PerspectiveCamera)) return;
+
+    // Small changes leave the camera alone, or the view would jump while you drag a
+    // slider. Once the antenna has grown or shrunk by about two thirds, aim again.
+    const change = view.radius / aimed.current.radius;
+    if (key === aimed.current.key && change < 1.67 && change > 0.6) return;
+    aimed.current = { key, radius: view.radius };
+
     // How far back must we stand for the ball to fit the picture, both ways?
     const vertical = (camera.fov * Math.PI) / 360; // half the viewing angle, in radians
     const horizontal = Math.atan(Math.tan(vertical) * (size.width / size.height));
@@ -147,15 +158,14 @@ function FitCamera({ view, fitKey }: { view: View; fitKey: string }) {
     const target = new THREE.Vector3(...view.center);
     const direction = new THREE.Vector3(0.62, 0.36, 0.7).normalize(); // from the front right, above
     camera.position.copy(target).addScaledVector(direction, distance);
+    // oxlint-disable-next-line react/immutability -- three.js cameras are meant to be changed in place
     camera.near = distance / 100;
     camera.far = distance * 100;
     camera.updateProjectionMatrix();
     controls.target.copy(target);
     controls.update();
     invalidate(); // ask for a fresh picture
-    // Only re-aim when fitKey changes, or the view would jump while you drag a slider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, controls, camera, size.width, size.height]);
+  }, [key, view, size, camera, controls, invalidate]);
 
   return null; // draws nothing; it only moves the camera
 }
@@ -174,7 +184,7 @@ function measure(model: AntennaModel): View {
   // Leave room for the pattern. It is centered on the feedpoint, and over ground it
   // has no lower half.
   const lobeSize = antennaRadius * 1.2;
-  const feed = feedPosition(model);
+  const feed = segmentPosition(model, model.feed);
   const [fx, fy, fz] = toScene(feed.x, feed.y, feed.z);
   const reach = lobeSize * 0.8; // it rarely fills its whole box, so allow a bit less
   box.expandByPoint(new THREE.Vector3(fx - reach, fy, fz - reach));
@@ -207,7 +217,7 @@ interface Viewer3DProps {
 
 export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: Viewer3DProps) {
   const view = measure(model);
-  const feed = feedPosition(model);
+  const feed = segmentPosition(model, model.feed);
   const feedAt = toScene(feed.x, feed.y, feed.z);
 
   // Real wire is about a millimeter thick and would be invisible, so draw it at a
@@ -260,6 +270,17 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: View
         <sphereGeometry args={[thickness * 2.6, 20, 20]} />
         <meshBasicMaterial color="#fbbf24" />
       </mesh>
+
+      {/* Terminating resistor */}
+      {model.resistors.map(r => {
+        const at = segmentPosition(model, r);
+        return (
+          <mesh key={r.tag} position={toScene(at.x, at.y, at.z)}>
+            <sphereGeometry args={[thickness * 2.6, 20, 20]} />
+            <meshBasicMaterial color="#f43f5e" />
+          </mesh>
+        );
+      })}
 
       {showPattern && pattern && <RadiationLobe pattern={pattern} center={feedAt} size={view.lobeSize} />}
 

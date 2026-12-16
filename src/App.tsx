@@ -13,35 +13,27 @@
 //   useEffect  runs something AFTER the screen is drawn, such as starting the solver.
 
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import type { AntennaModel, Ground, PointResult, SweepPoint } from './types';
-import { checkModel, checkPowerBalance, findPeak, frontToBack, gainAt, swr, wireLength, type Check } from './model/analysis';
+import type { AntennaModel, Check, Ground, Impedance, PointResult, SweepPoint } from './types';
+import { checkModel, checkPowerBalance, describeMatching, designMatching, findPeak, frontToBack, gainAt, lineSide, swr, wireLength } from './model/analysis';
+import { BANDS } from './model/bands';
+import { buildDesign } from './model/buildModel';
+import { catalogVelocityFactor, CONDUCTORS, getConductor } from './model/conductors';
 import { pointDeck } from './model/necDeck';
 import { reportHtml } from './model/report';
-import { getTemplate, startingParams, TEMPLATES, type Param } from './model/templates';
-import { awgRadiusMeters, formatImpedance, formatLength, metersTo, wavelengthMeters, type Units } from './model/units';
-import { solvePoint, solveSweep } from './solver/solverClient';
-import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select } from './components/Calculators';
+import { getTemplate, startingParams, TEMPLATES } from './model/templates';
+import { formatImpedance, formatLength, metersTo, wavelengthMeters, type Units } from './model/units';
+import { cancelSweep, solvePoint, solveSweep } from './solver/solverClient';
+import { BandTable } from './components/BandTable';
+import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select, TunerCalculator } from './components/Calculators';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NumberField } from './components/NumberField';
+import { ParamControl } from './components/ParamControl';
 import { PolarPlot } from './components/PolarPlot';
 import { SweepCharts } from './components/SweepCharts';
 
 // The 3D library is the biggest part of the program. "lazy" downloads it separately,
 // so the rest of the screen appears right away.
 const Viewer3D = lazy(() => import('./components/Viewer3D').then(m => ({ default: m.Viewer3D })));
-
-// Each band: the frequency to model, and the band edges (US) used for sweeps.
-const BANDS = [
-  { id: '160', name: '160 m', mhz: 1.9, from: 1.8, to: 2.0 },
-  { id: '80', name: '80 m', mhz: 3.65, from: 3.5, to: 4.0 },
-  { id: '40', name: '40 m', mhz: 7.15, from: 7.0, to: 7.3 },
-  { id: '20', name: '20 m', mhz: 14.15, from: 14.0, to: 14.35 },
-  { id: '15', name: '15 m', mhz: 21.225, from: 21.0, to: 21.45 },
-  { id: '10', name: '10 m', mhz: 28.4, from: 28.0, to: 29.7 },
-  { id: '6', name: '6 m', mhz: 50.15, from: 50, to: 54 },
-  { id: '2', name: '2 m', mhz: 146, from: 144, to: 148 },
-  { id: '70cm', name: '70 cm', mhz: 432.1, from: 420, to: 450 },
-];
 
 const GROUNDS = [
   { id: 'real', name: 'Average ground' },
@@ -53,12 +45,6 @@ const UNIT_CHOICES = [
   { id: 'ft', name: 'Feet' },
   { id: 'm', name: 'Meters' },
 ];
-
-// Wire sizes. The diameter in the name is calculated from the gauge.
-const WIRE_SIZES = [10, 12, 14, 16, 18].map(awg => ({
-  id: String(awg),
-  name: `${awg} AWG (${(awgRadiusMeters(awg) * 2000).toFixed(2)} mm)`,
-}));
 
 type LeftTab = 'build' | 'wires' | 'checks';
 type RightTab = 'patterns' | 'sweep' | 'match' | 'coax' | 'choke';
@@ -82,27 +68,6 @@ function Tabs<T extends string>({ tabs, active, onPick }: { tabs: Record<T, stri
   );
 }
 
-/** One slider for one template setting, with its value shown in the right units. */
-function ParamSlider({ param, value, units, onChange }: { param: Param; value: number; units: Units; onChange: (v: number) => void }) {
-  const shown =
-    param.kind === 'length' ? formatLength(units, value, 1)
-    : param.kind === 'degrees' ? `${value}°`
-    : param.kind === 'percent' ? `${value}%`
-    : param.kind === 'scale' ? `× ${value.toFixed(3)}`
-    : String(value);
-
-  return (
-    <label className="block">
-      <span className="mb-0.5 flex justify-between">
-        <span className="text-gray-400">{param.label}</span>
-        <span className="mono text-gray-200">{shown}</span>
-      </span>
-      {/* The slider always works in meters. Only the text above it changes to feet. */}
-      <input type="range" min={param.min} max={param.max} step={param.step} value={value} onChange={e => onChange(Number(e.target.value))} className="w-full" />
-    </label>
-  );
-}
-
 const CHECK_STYLES: Record<Check['level'], string> = {
   error: 'border-rose-500/50 bg-rose-500/10 text-rose-200',
   warn: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
@@ -116,7 +81,8 @@ export default function App() {
   const [units, setUnits] = useState<Units>('ft');
   const [templateId, setTemplateId] = useState('dipole');
   const [params, setParams] = useState(() => startingParams(getTemplate('dipole')));
-  const [awg, setAwg] = useState(14);
+  const [conductorId, setConductorId] = useState('cu14');
+  const [measuredVf, setMeasuredVf] = useState<number | undefined>(undefined); // undefined = use the calculated one
   const [segments, setSegments] = useState(15); // per half wavelength
   const [sweepFrom, setSweepFrom] = useState(14.0);
   const [sweepTo, setSweepTo] = useState(14.35);
@@ -140,11 +106,12 @@ export default function App() {
 
   // ----- Step 2: settings become an antenna model -----
   const template = getTemplate(templateId);
-  const transformer = template.transformer ?? 1;
-  const model: AntennaModel = useMemo(() => {
-    const built = template.build(params, { frequencyMHz, wireRadius: awgRadiusMeters(awg), segmentsPerHalfWave: segments });
-    return { title: `${template.name}, ${frequencyMHz} MHz, ${awg} AWG`, ...built, ground, frequencyMHz };
-  }, [template, params, frequencyMHz, awg, segments, ground]);
+  const conductor = getConductor(conductorId);
+  const design = useMemo(
+    () => buildDesign(template, params, { frequencyMHz, ground, conductor, measuredVf, segmentsPerHalfWave: segments }),
+    [template, params, frequencyMHz, ground, conductor, measuredVf, segments],
+  );
+  const { model } = design;
 
   const checks = useMemo(() => checkModel(model), [model]);
   const blocked = checks.find(c => c.level === 'error')?.text ?? null;
@@ -167,6 +134,13 @@ export default function App() {
     };
   }, [model, blocked]);
 
+  // If the antenna changes during a sweep, the sweep is for the wrong antenna. Stop it.
+  // The function returned here runs just before the model changes.
+  useEffect(() => () => {
+    cancelSweep();
+    setSweeping(false);
+  }, [model]);
+
   // ----- Step 4: work out what to show -----
   const isCurrent = solved?.model === model;
   const failure = failed?.model === model ? failed.message : null;
@@ -174,8 +148,12 @@ export default function App() {
   const result = problem ? null : (solved?.result ?? null); // keeps the last answer while the next is solved
   const solving = !problem && !isCurrent;
   const peak = useMemo(() => (result ? findPeak(result.pattern) : null), [result]);
-  // The coax side of the feedpoint: the same as the antenna unless a transformer is used.
-  const lineZ = result ? { R: result.impedance.R / transformer, X: result.impedance.X / transformer } : null;
+  // The coax side of the feedpoint, after any transformer or coil. The parts are chosen
+  // at the design frequency and then stay the same when other frequencies are checked.
+  const matching = designMatching(result?.impedance ?? { R: 50, X: 0 }, frequencyMHz, template.match?.(params) ?? { transformer: 1 });
+  const matchedBy = describeMatching(matching);
+  const toLine = (z: Impedance, mhz: number) => lineSide(z, mhz, matching);
+  const lineZ = result ? toLine(result.impedance, frequencyMHz) : null;
   const balance = isCurrent && solved ? checkPowerBalance(model, solved.result) : null;
   // Plots follow the strongest direction until you move their sliders.
   const azimuthElevation = azimuthCut ?? Math.max(0, peak?.elevation ?? 0);
@@ -187,6 +165,7 @@ export default function App() {
   const pickTemplate = (id: string) => {
     setTemplateId(id);
     setParams(startingParams(getTemplate(id)));
+    setSegments(getTemplate(id).segments ?? 15);
     setAzimuthCut(null);
     setElevationCut(null);
   };
@@ -236,7 +215,7 @@ export default function App() {
     if (!result) return;
     const page = window.open('', '_blank');
     if (!page) return; // a pop-up blocker said no
-    page.document.write(reportHtml(template, model, result, awg, units));
+    page.document.write(reportHtml({ template, model, result, conductor, velocityFactor: design.velocityFactor, facts: design.facts, matching, units }));
     page.document.close();
     page.print();
   };
@@ -274,31 +253,56 @@ export default function App() {
                 <Select label="Antenna" value={templateId} options={TEMPLATES} onChange={pickTemplate} />
                 <p className="text-gray-400">{template.description}</p>
                 <div className="panel space-y-2.5">
-                  {template.params.map(p => (
-                    <ParamSlider key={p.key} param={p} value={params[p.key]} units={units} onChange={v => setParams({ ...params, [p.key]: v })} />
+                  {template.params.filter(p => p.showIf?.(params) ?? true).map(p => (
+                    <ParamControl key={`${templateId} ${p.key}`} param={p} value={params[p.key]} units={units} onChange={v => setParams({ ...params, [p.key]: v })} />
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Select label="Copper wire" value={String(awg)} options={WIRE_SIZES} onChange={id => setAwg(Number(id))} />
-                  <NumberField label="Segments per ½ λ" value={segments} min={9} max={61} step={2} whole onChange={setSegments} />
+                {design.notes.filter(n => n.level === 'warn').map(n => (
+                  <p key={n.text} className={`rounded border p-2 ${CHECK_STYLES.warn}`}>{n.text}</p>
+                ))}
+                <div className="panel space-y-2.5">
+                  <Select label="Element type" value={conductorId} options={CONDUCTORS} onChange={id => { setConductorId(id); setMeasuredVf(undefined); }} />
+                  <div className="grid grid-cols-2 items-end gap-2">
+                    {conductor.insulation
+                      ? <NumberField label="Velocity factor" value={measuredVf ?? Number(catalogVelocityFactor(conductor, frequencyMHz).toFixed(3))} min={0.8} max={1} step={0.005} onChange={setMeasuredVf} />
+                      : <Row label="Velocity factor">1.000</Row>}
+                    <NumberField label="Segments per ½ λ" value={segments} min={9} max={61} step={2} whole onChange={setSegments} />
+                  </div>
+                  {conductor.insulation && (
+                    <p className="text-gray-400">
+                      {measuredVf === undefined ? 'Calculated from the insulation. Type over it if you have measured yours.' : 'Using your figure. '}
+                      {measuredVf !== undefined && <button className="text-sky-300 underline" onClick={() => setMeasuredVf(undefined)}>Go back to the calculated one</button>}
+                    </p>
+                  )}
+                  {conductor.note && <p className="text-gray-400">{conductor.note}</p>}
                 </div>
                 <button className="btn w-full" onClick={() => pickTemplate(templateId)}>Reset this antenna</button>
 
                 <section className={`panel space-y-1 ${solving ? 'opacity-60' : ''}`} aria-live="polite">
                   <h2 className="mb-1 font-semibold text-gray-200">At {frequencyMHz} MHz {solving && '(solving…)'}</h2>
                   <Row label="Feedpoint impedance">{result ? formatImpedance(result.impedance) : '—'}</Row>
-                  {transformer > 1 && <Row label={`After ${transformer}:1 transformer`}>{lineZ ? formatImpedance(lineZ) : '—'}</Row>}
+                  {matchedBy && <Row label={`After ${matchedBy}`}>{lineZ ? formatImpedance(lineZ) : '—'}</Row>}
                   <Row label="SWR (50 Ω)">{lineZ ? `${swr(lineZ).toFixed(2)}:1` : '—'}</Row>
                   <Row label="Peak gain">{peak ? `${peak.gain.toFixed(1)} dBi` : '—'}</Row>
                   <Row label={ground === 'free' ? 'Peak elevation' : 'Takeoff angle'}>{peak ? `${peak.elevation}°` : '—'}</Row>
                   <Row label="Front-to-back">{result && peak ? `${frontToBack(result.pattern, peak).toFixed(1)} dB` : '—'}</Row>
+                  {model.resistors.length > 0 && (
+                    <Row label="Heat in the resistor">{result ? `${result.resistorPct.toFixed(0)} W per 100 W` : '—'}</Row>
+                  )}
                 </section>
+                {design.facts.length > 0 && (
+                  <section className="panel space-y-1">
+                    <h2 className="mb-1 font-semibold text-gray-200">Dimensions</h2>
+                    {design.facts.map(f => <Row key={f.label} label={f.label}>{f.text ?? formatLength(units, f.meters ?? 0)}</Row>)}
+                  </section>
+                )}
               </>
             )}
 
             {leftTab === 'wires' && (
               <>
                 <p className="text-gray-400">X is forward, Y is sideways, Z is up. Values are in {units === 'ft' ? 'feet' : 'meters'}.</p>
+                <div className="panel"><Row label="Total of all wires">{formatLength(units, model.wires.reduce((sum, w) => sum + wireLength(w), 0), 1)}</Row></div>
                 {model.wires.map(w => {
                   const at = (n: number) => metersTo(units, n).toFixed(2);
                   return (
@@ -318,13 +322,14 @@ export default function App() {
             {leftTab === 'checks' && (
               <>
                 <p className="text-gray-400">These catch models that NEC-2 cannot solve accurately.</p>
-                {[...checks, ...(balance ? [balance] : [])].map(c => (
+                {[...checks, ...design.notes, ...(balance ? [balance] : [])].map(c => (
                   <p key={c.text} className={`rounded border p-2 ${CHECK_STYLES[c.level]}`}>{c.text}</p>
                 ))}
                 {result && (
                   <section className="panel space-y-1">
                     <h2 className="mb-1 font-semibold text-gray-200">Where the power goes</h2>
-                    <Row label="Heat in the wire">{(100 - result.efficiencyPct).toFixed(1)}%</Row>
+                    <Row label="Heat in the wire or pipe">{(100 - result.efficiencyPct - result.resistorPct).toFixed(1)}%</Row>
+                    {model.resistors.length > 0 && <Row label="Heat in the resistor">{result.resistorPct.toFixed(1)}%</Row>}
                     {ground === 'real' && <Row label="Lost in the ground">{Math.max(0, result.efficiencyPct - result.radiatedPct).toFixed(1)}%</Row>}
                     <Row label="Radiated">{(ground === 'real' ? result.radiatedPct : result.efficiencyPct).toFixed(1)}%</Row>
                   </section>
@@ -364,7 +369,7 @@ export default function App() {
           </div>
           <p className="pointer-events-none absolute bottom-3 left-3 right-3 text-gray-400">
             Drag to turn, scroll to zoom. <span className="text-sky-400">Blue</span> wires are driven, <span className="text-slate-300">gray</span> are not,
-            and the <span className="text-amber-400">amber</span> dot is the feedpoint. λ = {formatLength(units, wavelengthMeters(frequencyMHz))}
+            and the <span className="text-amber-400">amber</span> dot is the feedpoint{model.resistors.length > 0 && <> and the <span className="text-rose-400">red</span> dot the resistor</>}. λ = {formatLength(units, wavelengthMeters(frequencyMHz))}
           </p>
         </main>
 
@@ -424,17 +429,23 @@ export default function App() {
                 </div>
                 {sweepError && <p role="alert" className={`rounded border p-2 ${CHECK_STYLES.error}`}>{sweepError}</p>}
                 {sweepPoints ? (
-                  <SweepCharts points={sweepPoints} transformer={transformer} markerMHz={frequencyMHz} />
+                  <SweepCharts points={sweepPoints} toLine={toLine} matchedBy={matchedBy} markerMHz={frequencyMHz} />
                 ) : (
                   <div className="panel space-y-2 text-gray-400">
                     <p>{sweeping ? 'Solving each frequency…' : 'A sweep keeps the antenna fixed and solves it at many frequencies, to show its bandwidth.'}</p>
                     {!sweeping && <button className="btn btn-primary w-full" onClick={runSweep}>Run sweep</button>}
                   </div>
                 )}
+                <BandTable model={model} toLine={toLine} blocked={blocked} />
               </>
             )}
 
-            {rightTab === 'match' && <MatchCalculator frequencyMHz={frequencyMHz} antennaZ={lineZ} units={units} />}
+            {rightTab === 'match' && (
+              <>
+                <TunerCalculator frequencyMHz={frequencyMHz} feedZ={result?.impedance ?? null} />
+                <MatchCalculator frequencyMHz={frequencyMHz} antennaZ={lineZ} units={units} />
+              </>
+            )}
             {rightTab === 'coax' && <CoaxCalculator frequencyMHz={frequencyMHz} antennaZ={lineZ} units={units} />}
             {rightTab === 'choke' && <ChokeCalculator frequencyMHz={frequencyMHz} />}
           </div>

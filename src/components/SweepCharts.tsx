@@ -1,11 +1,13 @@
 // SweepCharts.tsx - SWR and impedance plotted against frequency.
 
-import type { SweepPoint } from '../types';
+import type { Impedance, SweepPoint } from '../types';
 import { swr } from '../model/analysis';
 
 interface SweepChartsProps {
   points: SweepPoint[];
-  transformer: number; // impedance step-down at the feedpoint (1 = none)
+  /** Converts antenna impedance to what the coax sees, after any transformer or coil. */
+  toLine: (z: Impedance, mhz: number) => Impedance;
+  matchedBy: string | null; // what does the converting, in words
   markerMHz: number; // the frequency set at the top of the page
 }
 
@@ -66,10 +68,11 @@ function niceStep(range: number): number {
   return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
 }
 
-export function SweepCharts({ points, transformer, markerMHz }: SweepChartsProps) {
+export function SweepCharts({ points, toLine, matchedBy, markerMHz }: SweepChartsProps) {
   const mhz = points.map(p => p.frequencyMHz);
-  const r = points.map(p => p.impedance.R / transformer);
-  const x = points.map(p => p.impedance.X / transformer);
+  const atLine = points.map(p => toLine(p.impedance, p.frequencyMHz));
+  const r = atLine.map(z => z.R);
+  const x = atLine.map(z => z.X);
   const ratios = points.map((_, i) => swr({ R: r[i], X: x[i] }));
 
   const best = ratios.indexOf(Math.min(...ratios));
@@ -115,7 +118,7 @@ export function SweepCharts({ points, transformer, markerMHz }: SweepChartsProps
           <span className="mono text-sky-300">{resonance ? `Resonant at ${resonance.toFixed(3)} MHz` : 'No resonance in range'}</span>
         </div>
         <Chart mhz={mhz} lines={[{ color: '#38bdf8', values: r }, { color: '#fb7185', values: x }]} low={low} high={high} ticks={zTicks} marker={markerMHz} />
-        {transformer > 1 && <p className="text-gray-400">Shown on the coax side of an ideal {transformer}:1 transformer.</p>}
+        {matchedBy && <p className="text-gray-400">Shown on the coax side of an ideal {matchedBy}.</p>}
       </section>
     </div>
   );
