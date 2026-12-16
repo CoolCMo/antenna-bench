@@ -2,9 +2,9 @@
 
 import type { AntennaModel, PointResult } from '../types';
 import { describeMatching, findPeak, frontToBack, lineSide, swr, wireLength, type MatchingParts } from './analysis';
-import type { Conductor } from './conductors';
+import { conductorName, type Conductor } from './conductors';
 import type { Fact, Template } from './templates';
-import { formatImpedance, formatLength, wavelengthMeters, type Units } from './units';
+import { formatCut, formatImpedance, formatLength, lengthUnit, metersTo, wavelengthMeters, type Units } from './units';
 
 const GROUND_NAMES = { free: 'Free space', perfect: 'Perfect ground', real: 'Average ground (εr 13, 0.005 S/m)' };
 
@@ -29,8 +29,8 @@ export function reportHtml({ template, model, result, conductor, velocityFactor,
 
   const wires = model.wires
     .map(w => {
-      const ends = [w.x1, w.y1, w.z1, w.x2, w.y2, w.z2].map(v => `<td>${v.toFixed(3)}</td>`).join('');
-      return `<tr><td>${w.tag}</td><td>${w.label}</td><td>${formatLength(units, wireLength(w), 3)}</td>${ends}<td>${w.segments}</td></tr>`;
+      const ends = [w.x1, w.y1, w.z1, w.x2, w.y2, w.z2].map(v => `<td>${metersTo(units, v).toFixed(units === 'imperial' ? 2 : 3)}</td>`).join('');
+      return `<tr><td>${w.tag}</td><td>${w.label}</td><td>${formatCut(units, wireLength(w))}</td>${ends}<td>${w.segments}</td></tr>`;
     })
     .join('');
 
@@ -47,11 +47,11 @@ export function reportHtml({ template, model, result, conductor, velocityFactor,
 <h2>Setup</h2><table>
 ${row('Frequency', `${model.frequencyMHz} MHz (wavelength ${formatLength(units, wavelengthMeters(model.frequencyMHz))})`)}
 ${row('Ground', GROUND_NAMES[model.ground])}
-${row('Element', `${conductor.group}: ${conductor.name}`)}
+${row('Element', `${conductor.group}: ${conductorName(conductor, units)}`)}
 ${velocityFactor < 1 ? row('Velocity factor', velocityFactor.toFixed(3)) : ''}
 </table>
 <h2>Dimensions</h2><table>
-${facts.map(f => row(f.label, f.text ?? formatLength(units, f.meters ?? 0))).join('')}
+${facts.map(f => row(f.label, f.text ?? formatCut(units, f.meters ?? 0))).join('')}
 </table>
 <h2>Results</h2><table>
 ${row('Feedpoint impedance', formatImpedance(z))}
@@ -62,7 +62,7 @@ ${row('Front-to-back', `${frontToBack(result.pattern, peak).toFixed(1)} dB`)}
 ${row('Lost as heat in the element', `${(100 - result.efficiencyPct - result.resistorPct).toFixed(1)}%`)}
 ${result.resistorPct > 0 ? row('Absorbed by the terminating resistor', `${result.resistorPct.toFixed(0)}%`) : ''}
 </table>
-<h2>Wires</h2><p>End coordinates are in meters: X forward, Y sideways, Z up.</p>
+<h2>Wires</h2><p>End coordinates are in ${units === 'imperial' ? 'feet' : 'meters'} (${lengthUnit(units)}): X forward, Y sideways, Z up.</p>
 <table class="wires"><tr><th>#</th><th>Name</th><th>Length</th><th>X1</th><th>Y1</th><th>Z1</th><th>X2</th><th>Y2</th><th>Z2</th><th>Segments</th></tr>${wires}</table>
 </body></html>`;
 }

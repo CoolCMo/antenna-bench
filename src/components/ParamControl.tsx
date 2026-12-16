@@ -2,7 +2,7 @@
 // what kind of setting it is, and this file picks the matching kind of control.
 
 import type { Param } from '../model/templates';
-import { formatLength, metersTo, toMeters, type Units } from '../model/units';
+import { formatLength, lengthUnit, metersTo, toMeters, type Units } from '../model/units';
 import { Select } from './Calculators';
 import { NumberField } from './NumberField';
 
@@ -35,7 +35,7 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
   if (param.kind === 'typedLength') {
     return (
       <NumberField
-        label={`${param.label} (${units})`}
+        label={`${param.label} (${lengthUnit(units)})`}
         value={Number(metersTo(units, value).toFixed(2))}
         min={Number(metersTo(units, param.min).toFixed(1))}
         max={Math.floor(metersTo(units, param.max))}
@@ -44,14 +44,30 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
     );
   }
 
+  // Lengths slide in the units you picked: half a foot or a tenth of a meter per step.
+  // Other kinds (degrees, percent and so on) are the same in both systems.
+  const isLength = param.kind === 'length';
+  const step = isLength && units === 'imperial' ? 0.5 : param.step;
+  const scale = (n: number) => (isLength ? metersTo(units, n) : n);
+  // Round the ends inward to a whole step, so the slider stops on tidy numbers.
+  const min = isLength ? Number((Math.ceil(scale(param.min) / step - 1e-6) * step).toFixed(3)) : param.min;
+  const max = isLength ? Number((Math.floor(scale(param.max) / step + 1e-6) * step).toFixed(3)) : param.max;
+
   return (
     <label className="block">
       <span className="mb-0.5 flex justify-between gap-2">
         <span className="text-gray-400">{param.label}</span>
         <span className="mono shrink-0 text-gray-200">{describe(param, value, units)}</span>
       </span>
-      {/* The slider always works in meters. Only the text above it changes to feet. */}
-      <input type="range" min={param.min} max={param.max} step={param.step} value={value} onChange={e => onChange(Number(e.target.value))} className="w-full" />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={scale(value)}
+        onChange={e => onChange(isLength ? toMeters(units, Number(e.target.value)) : Number(e.target.value))}
+        className="w-full"
+      />
     </label>
   );
 }

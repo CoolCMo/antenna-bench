@@ -17,12 +17,13 @@ import type { AntennaModel, Check, Ground, Impedance, PointResult, SweepPoint } 
 import { checkModel, checkPowerBalance, describeMatching, designMatching, findPeak, frontToBack, gainAt, lineSide, swr, wireLength } from './model/analysis';
 import { BANDS } from './model/bands';
 import { buildDesign } from './model/buildModel';
-import { catalogVelocityFactor, CONDUCTORS, getConductor } from './model/conductors';
+import { catalogVelocityFactor, conductorName, CONDUCTORS, getConductor } from './model/conductors';
 import { pointDeck } from './model/necDeck';
 import { reportHtml } from './model/report';
 import { getTemplate, startingParams, TEMPLATES } from './model/templates';
-import { formatImpedance, formatLength, metersTo, wavelengthMeters, type Units } from './model/units';
+import { formatCut, formatImpedance, formatLength, metersTo, rememberUnits, startingUnits, wavelengthMeters, type Units } from './model/units';
 import { cancelSweep, solvePoint, solveSweep } from './solver/solverClient';
+import { About } from './components/About';
 import { BandTable } from './components/BandTable';
 import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select, TunerCalculator } from './components/Calculators';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -42,8 +43,8 @@ const GROUNDS = [
 ];
 
 const UNIT_CHOICES = [
-  { id: 'ft', name: 'Feet' },
-  { id: 'm', name: 'Meters' },
+  { id: 'imperial', name: 'Imperial (ft, in)' },
+  { id: 'metric', name: 'Metric (m, mm)' },
 ];
 
 type LeftTab = 'build' | 'wires' | 'checks';
@@ -78,7 +79,7 @@ export default function App() {
   // ----- Settings -----
   const [frequencyMHz, setFrequencyMHz] = useState(14.15);
   const [ground, setGround] = useState<Ground>('real');
-  const [units, setUnits] = useState<Units>('ft');
+  const [units, setUnits] = useState<Units>(startingUnits);
   const [templateId, setTemplateId] = useState('dipole');
   const [params, setParams] = useState(() => startingParams(getTemplate('dipole')));
   const [conductorId, setConductorId] = useState('cu14');
@@ -170,6 +171,11 @@ export default function App() {
     setElevationCut(null);
   };
 
+  const pickUnits = (id: string) => {
+    setUnits(id as Units);
+    rememberUnits(id as Units); // so it is still set the next time you visit
+  };
+
   const pickBand = (id: string) => {
     const b = BANDS.find(x => x.id === id);
     if (!b) return;
@@ -232,7 +238,7 @@ export default function App() {
           <div className="w-28"><NumberField label="Frequency (MHz)" value={frequencyMHz} min={1} max={500} step={0.05} onChange={typeFrequency} /></div>
           <div className="w-24"><Select label="Band" value={band} options={band ? BANDS : [{ id: '', name: 'Custom' }, ...BANDS]} onChange={pickBand} /></div>
           <div className="w-36"><Select label="Ground" value={ground} options={GROUNDS} onChange={id => setGround(id as Ground)} /></div>
-          <div className="w-24"><Select label="Units" value={units} options={UNIT_CHOICES} onChange={id => setUnits(id as Units)} /></div>
+          <div className="w-36"><Select label="Units" value={units} options={UNIT_CHOICES} onChange={pickUnits} /></div>
         </div>
         <div className="flex gap-1.5">
           <button className="btn btn-primary" onClick={runSweep} disabled={sweeping}>{sweeping ? 'Sweeping…' : 'Run sweep'}</button>
@@ -261,7 +267,7 @@ export default function App() {
                   <p key={n.text} className={`rounded border p-2 ${CHECK_STYLES.warn}`}>{n.text}</p>
                 ))}
                 <div className="panel space-y-2.5">
-                  <Select label="Element type" value={conductorId} options={CONDUCTORS} onChange={id => { setConductorId(id); setMeasuredVf(undefined); }} />
+                  <Select label="Element type" value={conductorId} options={CONDUCTORS.map(c => ({ ...c, name: conductorName(c, units) }))} onChange={id => { setConductorId(id); setMeasuredVf(undefined); }} />
                   <div className="grid grid-cols-2 items-end gap-2">
                     {conductor.insulation
                       ? <NumberField label="Velocity factor" value={measuredVf ?? Number(catalogVelocityFactor(conductor, frequencyMHz).toFixed(3))} min={0.8} max={1} step={0.005} onChange={setMeasuredVf} />
@@ -293,7 +299,7 @@ export default function App() {
                 {design.facts.length > 0 && (
                   <section className="panel space-y-1">
                     <h2 className="mb-1 font-semibold text-gray-200">Dimensions</h2>
-                    {design.facts.map(f => <Row key={f.label} label={f.label}>{f.text ?? formatLength(units, f.meters ?? 0)}</Row>)}
+                    {design.facts.map(f => <Row key={f.label} label={f.label}>{f.text ?? formatCut(units, f.meters ?? 0)}</Row>)}
                   </section>
                 )}
               </>
@@ -301,7 +307,7 @@ export default function App() {
 
             {leftTab === 'wires' && (
               <>
-                <p className="text-gray-400">X is forward, Y is sideways, Z is up. Values are in {units === 'ft' ? 'feet' : 'meters'}.</p>
+                <p className="text-gray-400">X is forward, Y is sideways, Z is up. Values are in {units === 'imperial' ? 'feet' : 'meters'}.</p>
                 <div className="panel"><Row label="Total of all wires">{formatLength(units, model.wires.reduce((sum, w) => sum + wireLength(w), 0), 1)}</Row></div>
                 {model.wires.map(w => {
                   const at = (n: number) => metersTo(units, n).toFixed(2);
@@ -309,7 +315,7 @@ export default function App() {
                     <div key={w.tag} className="panel space-y-1">
                       <div className="flex justify-between font-medium text-gray-200">
                         <span>{w.tag}. {w.label}</span>
-                        <span className="mono text-sky-400">{formatLength(units, wireLength(w))}</span>
+                        <span className="mono text-sky-400">{formatCut(units, wireLength(w))}</span>
                       </div>
                       <p className="mono text-gray-400">({at(w.x1)}, {at(w.y1)}, {at(w.z1)}) → ({at(w.x2)}, {at(w.y2)}, {at(w.z2)})</p>
                       <p className="text-gray-400">{w.segments} {w.segments === 1 ? 'segment' : 'segments'}</p>
@@ -351,6 +357,7 @@ export default function App() {
                   pattern={result?.pattern ?? null}
                   showPattern={showPattern}
                   showGrid={showGrid}
+                  units={units}
                   fitKey={`${templateId} ${frequencyMHz} ${ground} ${fitCount}`}
                 />
               </div>
@@ -447,10 +454,11 @@ export default function App() {
               </>
             )}
             {rightTab === 'coax' && <CoaxCalculator frequencyMHz={frequencyMHz} antennaZ={lineZ} units={units} />}
-            {rightTab === 'choke' && <ChokeCalculator frequencyMHz={frequencyMHz} />}
+            {rightTab === 'choke' && <ChokeCalculator frequencyMHz={frequencyMHz} units={units} />}
           </div>
         </aside>
       </div>
+      <About />
     </div>
   );
 }

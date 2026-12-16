@@ -5,8 +5,8 @@ import { useState, type ReactNode } from 'react';
 import type { Impedance } from '../types';
 import { designLNetworks, partValue, swr } from '../model/analysis';
 import { analyzeLine, COAX_TYPES } from '../model/coax';
-import { chokeImpedance, FERRITE_CORES, FERRITE_MIXES, turnsFor } from '../model/ferrite';
-import { formatImpedance, formatLength, metersTo, toMeters, wavelengthMeters, type Units } from '../model/units';
+import { chokeImpedance, coreName, FERRITE_CORES, FERRITE_MIXES, turnsFor } from '../model/ferrite';
+import { formatCut, formatImpedance, lengthUnit, metersTo, toMeters, wavelengthMeters, type Units } from '../model/units';
 import { NumberField } from './NumberField';
 
 /** One line of results: a name on the left and a value on the right. */
@@ -72,9 +72,9 @@ export function MatchCalculator({ frequencyMHz, antennaZ, units }: { frequencyMH
       )}
       <div className="space-y-1 border-t border-gray-800 pt-2">
         <Row label="Section impedance √(Z₀·R)">{ideal.toFixed(1)} Ω</Row>
-        <Row label="¼ λ in free space">{formatLength(units, quarter)}</Row>
-        <Row label="¼ λ of this coax">{formatLength(units, quarter * vf)}</Row>
-        <Row label="½ λ of this coax">{formatLength(units, quarter * 2 * vf)}</Row>
+        <Row label="¼ λ in free space">{formatCut(units, quarter)}</Row>
+        <Row label="¼ λ of this coax">{formatCut(units, quarter * vf)}</Row>
+        <Row label="½ λ of this coax">{formatCut(units, quarter * 2 * vf)}</Row>
       </div>
       <p className="text-gray-400">This matches resistance only. Tune the antenna to resonance (X near 0) first.</p>
     </div>
@@ -139,10 +139,10 @@ export function CoaxCalculator({ frequencyMHz, antennaZ, units }: { frequencyMHz
       <div className="grid grid-cols-2 gap-2">
         <Select label="Cable" value={coaxId} options={COAX_TYPES} onChange={setCoaxId} />
         <NumberField
-          label={`Length (${units})`}
-          value={metersTo(units, lengthFt * 0.3048)}
+          label={`Length (${lengthUnit(units)})`}
+          value={Number(metersTo(units, lengthFt * 0.3048).toFixed(2))}
           min={0.1}
-          max={2000}
+          max={units === 'imperial' ? 2000 : 600}
           onChange={v => setLengthFt(toMeters(units, v) / 0.3048)}
         />
       </div>
@@ -174,7 +174,7 @@ export function CoaxCalculator({ frequencyMHz, antennaZ, units }: { frequencyMHz
 // ---------------------------------------------------------------------------
 // Choke: turns of coax or wire through a ferrite core
 // ---------------------------------------------------------------------------
-export function ChokeCalculator({ frequencyMHz }: { frequencyMHz: number }) {
+export function ChokeCalculator({ frequencyMHz, units }: { frequencyMHz: number; units: Units }) {
   const [mixId, setMixId] = useState('31');
   const [coreId, setCoreId] = useState('ft240');
   const [stacked, setStacked] = useState(1);
@@ -189,7 +189,7 @@ export function ChokeCalculator({ frequencyMHz }: { frequencyMHz: number }) {
       <h3 className="font-semibold text-gray-200">Common-mode choke at {frequencyMHz} MHz</h3>
       <div className="grid grid-cols-2 gap-2">
         <Select label="Ferrite" value={mixId} options={FERRITE_MIXES} onChange={setMixId} />
-        <Select label="Core size" value={coreId} options={FERRITE_CORES} onChange={setCoreId} />
+        <Select label="Core size" value={coreId} options={FERRITE_CORES.map(c => ({ id: c.id, name: coreName(c, units) }))} onChange={setCoreId} />
         <NumberField label="Cores stacked" value={stacked} min={1} max={8} whole onChange={setStacked} />
         <NumberField label="Turns" value={turns} min={1} max={30} whole onChange={setTurns} />
       </div>

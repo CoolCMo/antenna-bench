@@ -9,6 +9,7 @@
 // down at higher frequencies, more so with many turns. Measure if it matters.
 
 import { logInterpolate } from './coax';
+import type { Units } from './units';
 
 export interface FerriteMix {
   id: string;
@@ -48,10 +49,15 @@ export interface FerriteCore {
 }
 
 export const FERRITE_CORES: FerriteCore[] = [
-  { id: 'ft240', name: 'FT240 (2.4 in)', outside: 61, inside: 35.55, height: 12.7 },
-  { id: 'ft140', name: 'FT140 (1.4 in)', outside: 35.55, inside: 23, height: 12.7 },
-  { id: 'ft114', name: 'FT114 (1.14 in)', outside: 29, inside: 19, height: 7.5 },
+  { id: 'ft240', name: 'FT240', outside: 61, inside: 35.55, height: 12.7 },
+  { id: 'ft140', name: 'FT140', outside: 35.55, inside: 23, height: 12.7 },
+  { id: 'ft114', name: 'FT114', outside: 29, inside: 19, height: 7.5 },
 ];
+
+/** The name to show, with the outside diameter: "FT240 (2.40 in)" or "FT240 (61 mm)". */
+export function coreName(core: FerriteCore, units: Units): string {
+  return `${core.name} (${units === 'imperial' ? `${(core.outside / 25.4).toFixed(2)} in` : `${Math.round(core.outside)} mm`})`;
+}
 
 /** How much magnetic path a toroid offers: its height times ln(outside / inside). */
 function shape(core: FerriteCore): number {

@@ -18,7 +18,7 @@
 // slows the wave by the same amount. (That is all the insulation really does.)
 
 import type { Loading } from '../types';
-import { awgRadiusMeters, wavelengthMeters } from './units';
+import { awgRadiusMeters, formatThickness, wavelengthMeters, type Units } from './units';
 
 const MU0 = 4e-7 * Math.PI; // magnetic constant, henries per meter
 const INCH = 0.0254; // meters
@@ -40,6 +40,7 @@ export interface Conductor {
   id: string;
   group: string; // heading in the drop-down list
   name: string;
+  showSize?: 'across' | 'outside'; // add the diameter after the name; see conductorName
   radius: number; // of the metal, in meters
   metal: Metal;
   coat?: { metal: Metal; thickness: number }; // plating over the main metal
@@ -53,13 +54,10 @@ export interface Conductor {
 // The catalog
 // ---------------------------------------------------------------------------
 
-const round = (n: number) => n.toFixed(3).replace(/^0/, ''); // 0.064 becomes .064
-const inches = (radius: number) => `${round((radius * 2) / INCH)} in`;
-
 function bareWire(group: string, prefix: string, metal: Metal, gauges: number[]): Conductor[] {
   return gauges.map(awg => {
     const radius = awgRadiusMeters(awg);
-    return { id: `${prefix}${awg}`, group, name: `${awg} AWG (${inches(radius)})`, radius, metal };
+    return { id: `${prefix}${awg}`, group, name: `${awg} AWG`, showSize: 'across', radius, metal };
   });
 }
 
@@ -69,7 +67,8 @@ function copperClad(awg: number, insulationInches?: number): Conductor {
   return {
     id: insulationInches ? `ccsi${awg}` : `ccs${awg}`,
     group: insulationInches ? 'Insulated antenna and building wire' : 'Copper-clad steel wire (Copperweld)',
-    name: insulationInches ? `${awg} AWG copper-clad steel, polyethylene jacket` : `${awg} AWG (${inches(radius)})`,
+    name: insulationInches ? `${awg} AWG copper-clad steel, polyethylene jacket` : `${awg} AWG`,
+    showSize: 'across',
     radius,
     metal: STEEL,
     coat: { metal: COPPER, thickness: radius * 0.13 },
@@ -80,15 +79,19 @@ function copperClad(awg: number, insulationInches?: number): Conductor {
 
 function insulated(id: string, group: string, name: string, awg: number, insulationInches: number, er: number, note?: string): Conductor {
   const radius = awgRadiusMeters(awg);
-  return { id, group, name, radius, metal: COPPER, insulation: { radius: radius + insulationInches * INCH, er }, note };
+  return { id, group, name, showSize: 'across', radius, metal: COPPER, insulation: { radius: radius + insulationInches * INCH, er }, note };
 }
 
-/** Pipe, tube or conduit, sold by a nominal size that differs from its real diameter. */
+/**
+ * Pipe, tube or conduit, sold by a nominal size that differs from its real diameter.
+ * The nominal size is a trade name, so "1/2 in" stays "1/2 in" even in metric.
+ */
 function tubes(group: string, prefix: string, metal: Metal, sizes: [nominal: string, outside: number][], coat?: Conductor['coat'], note?: string): Conductor[] {
   return sizes.map(([nominal, outside]) => ({
     id: prefix + nominal.replace(/\W/g, '_'),
     group,
-    name: `${nominal} in (${outside.toFixed(3)} in outside)`,
+    name: `${nominal} in`,
+    showSize: 'outside' as const,
     radius: (outside / 2) * INCH,
     metal,
     coat,
@@ -112,7 +115,7 @@ const WD1_NOTE = 'Four copper and three steel strands. RF resistance was calcula
 export const CONDUCTORS: Conductor[] = [
   ...bareWire('Bare copper wire', 'cu', COPPER, [8, 10, 12, 14, 16, 18, 20, 22]),
   ...bareWire('Bare aluminum wire', 'al', ALUMINUM, [8, 10, 12, 14]),
-  { id: 'alfence17', group: 'Bare aluminum wire', name: '17 AWG electric fence wire (.045 in)', radius: 0.0225 * INCH, metal: ALUMINUM_5052, note: 'Fence wire alloys vary. This uses a typical figure, about 35% of copper.' },
+  { id: 'alfence17', group: 'Bare aluminum wire', name: '17 AWG electric fence wire', showSize: 'across', radius: 0.0225 * INCH, metal: ALUMINUM_5052, note: 'Fence wire alloys vary. This uses a typical figure, about 35% of copper.' },
   ...[12, 14, 16, 18].map(awg => copperClad(awg)),
 
   insulated('thhn10', BUILDING, '10 AWG THHN', 10, 0.024, 3.0),
@@ -150,6 +153,12 @@ export const CONDUCTORS: Conductor[] = [
   ...tubes('Galvanized steel conduit, EMT', 'gse', STEEL, EMT_SIZES, { metal: ZINC, thickness: 20e-6 }, ZINC_NOTE),
   ...tubes('Galvanized steel conduit, rigid', 'gsr', STEEL, RIGID_SIZES, { metal: ZINC, thickness: 45e-6 }, ZINC_NOTE),
 ];
+
+/** The name to show, with the diameter in the chosen units: "14 AWG (1.63 mm)". */
+export function conductorName(c: Conductor, units: Units): string {
+  if (!c.showSize) return c.name;
+  return `${c.name} (${formatThickness(units, c.radius * 2)}${c.showSize === 'outside' ? ' outside' : ''})`;
+}
 
 export function getConductor(id: string): Conductor {
   return CONDUCTORS.find(c => c.id === id) ?? CONDUCTORS.find(c => c.id === 'cu14')!;

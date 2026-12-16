@@ -17,5 +17,7 @@ export default defineConfig({
   worker: { format: 'es' },
 
   // The 3D library is about 1 MB and loads separately, so raise the size warning.
-  build: { chunkSizeWarningLimit: 1200 },
+  // "license" collects the notices of every library we use into one file, which the
+  // About box links to.
+  build: { chunkSizeWarningLimit: 1200, license: { fileName: 'third-party-licenses.txt' } },
 })

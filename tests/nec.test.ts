@@ -10,13 +10,13 @@ import { describe, expect, it } from 'vitest';
 import { checkModel, checkPowerBalance, designLNetworks, designMatching, findPeak, frontToBack, lineSide, swr } from '../src/model/analysis';
 import { atFrequency, buildDesign } from '../src/model/buildModel';
 import { analyzeLine, COAX_TYPES, logInterpolate } from '../src/model/coax';
-import { catalogVelocityFactor, CONDUCTORS, getConductor, resistancePerMeter, resolveConductor, type Conductor } from '../src/model/conductors';
+import { catalogVelocityFactor, conductorName, CONDUCTORS, getConductor, resistancePerMeter, resolveConductor, type Conductor } from '../src/model/conductors';
 import { chokeImpedance, FERRITE_CORES, FERRITE_MIXES } from '../src/model/ferrite';
 import { patternGrid, pointDeck, sweepDeck } from '../src/model/necDeck';
 import { parsePoint, parseSweep } from '../src/model/necOutput';
 import { getTemplate, startingParams, TEMPLATES } from '../src/model/templates';
 import { longestLeg, shapeFromSpace } from '../src/model/rhombic';
-import { wavelengthMeters } from '../src/model/units';
+import { formatCut, formatThickness, metersTo, toMeters, wavelengthMeters } from '../src/model/units';
 import { runNec } from '../src/solver/engine';
 import type { AntennaModel, Ground } from '../src/types';
 
@@ -292,5 +292,35 @@ describe('choke', () => {
   });
   it('matches the published single-turn figure', () => {
     expect(chokeImpedance(FERRITE_MIXES[0], FERRITE_CORES[0], 1, 1, 10)).toBeCloseTo(41, 6);
+  });
+});
+
+describe('Units', () => {
+  it('writes cut lengths the way a tape measure reads', () => {
+    expect(formatCut('imperial', 10)).toBe('32 ft 9.7 in'); // 393.70 inches
+    expect(formatCut('imperial', 0.1)).toBe('3.94 in');
+    expect(formatCut('metric', 10)).toBe('10.000 m');
+    expect(formatCut('metric', 0.1)).toBe('10.0 cm');
+  });
+
+  it('never shows 12.0 inches left over', () => {
+    expect(formatCut('imperial', 0.3048 * 33 - 0.0005)).toBe('33 ft 0.0 in');
+    for (let m = 0.95; m < 30; m += 0.0013) expect(formatCut('imperial', m)).not.toContain(' 12.0 in');
+  });
+
+  it('gives back the same length after converting there and back', () => {
+    expect(toMeters('imperial', metersTo('imperial', 21.64))).toBeCloseTo(21.64, 10);
+    expect(toMeters('imperial', 1)).toBe(0.3048);
+  });
+
+  it('shows wire and pipe sizes in the chosen units, and never both', () => {
+    expect(conductorName(getConductor('cu14'), 'imperial')).toBe('14 AWG (0.064 in)');
+    expect(conductorName(getConductor('cu14'), 'metric')).toBe('14 AWG (1.63 mm)');
+    expect(conductorName(getConductor('cup1_2'), 'metric')).toBe('1/2 in (15.9 mm outside)');
+    expect(formatThickness('imperial', 0.0254)).toBe('1.000 in');
+  });
+
+  it('always exports meters', () => {
+    expect(pointDeck(build('dipole', 14.15, 'free'))).toContain('CM All lengths are in meters.');
   });
 });

@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { useEffect, useMemo, useRef } from 'react';
 import type { AntennaModel, Pattern, Wire } from '../types';
 import { plotRadius, segmentPosition } from '../model/analysis';
+import type { Units } from '../model/units';
 
 type Point3 = [number, number, number];
 
@@ -207,15 +208,22 @@ function measure(model: AntennaModel): View {
 // ---------------------------------------------------------------------------
 // The main component
 // ---------------------------------------------------------------------------
+/** Sizes the ground squares can be. */
+const SQUARES: Record<Units, { name: string; meters: number }[]> = {
+  imperial: [['3 in', 0.25], ['1 ft', 1], ['10 ft', 10], ['50 ft', 50], ['100 ft', 100], ['500 ft', 500]].map(([name, feet]) => ({ name: String(name), meters: Number(feet) * 0.3048 })),
+  metric: [['10 cm', 0.1], ['1 m', 1], ['5 m', 5], ['10 m', 10], ['50 m', 50], ['100 m', 100]].map(([name, meters]) => ({ name: String(name), meters: Number(meters) })),
+};
+
 interface Viewer3DProps {
   model: AntennaModel;
   pattern: Pattern | null;
   showPattern: boolean;
   showGrid: boolean;
+  units: Units; // for the size of the ground squares
   fitKey: string; // when this text changes, the camera re-centers
 }
 
-export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: Viewer3DProps) {
+export function Viewer3D({ model, pattern, showPattern, showGrid, units, fitKey }: Viewer3DProps) {
   const view = measure(model);
   const feed = segmentPosition(model, model.feed);
   const feedAt = toScene(feed.x, feed.y, feed.z);
@@ -224,9 +232,12 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: View
   // thickness that suits the size of the view. The solver uses the true radius.
   const thickness = view.radius * 0.007;
 
-  // Grid squares: 1, 10 or 100 m, whichever gives a sensible number of them.
-  const square = Math.pow(10, Math.max(-1, Math.round(Math.log10(view.radius / 8))));
-  const squares = 2 * Math.ceil((view.radius * 3) / square);
+  // Ground squares: pick the size that puts about 8 of them across half the view.
+  // "reduce" walks the list and keeps whichever one is closest so far. Comparing
+  // logarithms means "twice too big" counts the same as "twice too small".
+  const miss = (s: { meters: number }) => Math.abs(Math.log(s.meters / (view.radius / 8)));
+  const square = SQUARES[units].reduce((best, s) => (miss(s) < miss(best) ? s : best));
+  const squares = 2 * Math.ceil((view.radius * 3) / square.meters);
 
   // Find special wires by name, to draw the parts that are not wires themselves.
   const find = (label: string) => model.wires.find(w => w.label === label);
@@ -235,7 +246,11 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: View
   const isMoxon = tips[0][0] !== undefined;
   const noseX = Math.max(...model.wires.map(w => Math.max(w.x1, w.x2)));
 
+  const gridOn = showGrid && model.ground !== 'free';
+
   return (
+    <>
+    {gridOn && <p className="pointer-events-none absolute right-3 top-3 z-10 text-gray-400">Ground squares: {square.name}</p>}
     <Canvas
       camera={{ fov: 40 }}
       dpr={[1, 2]} // sharp on high-resolution screens, capped at 2x to save work
@@ -248,8 +263,8 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: View
       <directionalLight position={[-20, 12, -20]} intensity={0.8} color="#7dd3fc" />
 
       {/* "condition && <Thing/>" means: show Thing only when condition is true. */}
-      {showGrid && model.ground !== 'free' && (
-        <gridHelper key={`${square}-${squares}`} args={[square * squares, squares, '#334155', '#1b2638']} />
+      {gridOn && (
+        <gridHelper key={`${square.name}-${squares}`} args={[square.meters * squares, squares, '#334155', '#1b2638']} />
       )}
 
       {/* Mast, from the ground up to the feedpoint */}
@@ -287,5 +302,6 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, fitKey }: View
       <OrbitControls makeDefault enableDamping />
       <FitCamera view={view} fitKey={fitKey} />
     </Canvas>
+    </>
   );
 }

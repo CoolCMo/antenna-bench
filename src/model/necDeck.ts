@@ -52,7 +52,8 @@ function loadingCards(model: AntennaModel, frequencyMHz: number): string[] {
 function modelCards(model: AntennaModel): string[] {
   // NEC comments must be plain ASCII characters.
   const title = model.title.replace(/[^\x20-\x7e]/g, '-');
-  const cards = [`CM Antenna Bench: ${title}`, 'CE'];
+  // NEC-2 only reads meters, so this file is in meters whatever the screen shows.
+  const cards = [`CM Antenna Bench: ${title}`, 'CM All lengths are in meters.', 'CE'];
 
   for (const w of model.wires) {
     const ends = [w.x1, w.y1, w.z1, w.x2, w.y2, w.z2].map(n => n.toFixed(5)).join(' ');
