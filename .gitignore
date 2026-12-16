@@ -1,0 +1,9 @@
+# Folders Git should not store: anyone can recreate them with npm install / npm run build.
+node_modules/
+dist/
+*.local
+.env*
+*.log
+.vscode/
+Thumbs.db
+.DS_Store

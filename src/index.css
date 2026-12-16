@@ -1,0 +1,58 @@
+/* index.css - the look of the page.
+   Most styling uses Tailwind: short class names written right in the .tsx files, such
+   as "p-3" for padding or "text-gray-400" for a color. The few pieces that repeat many
+   times get names of their own here. */
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark; /* dark scroll bars and drop-down lists */
+}
+
+body {
+  margin: 0;
+  background: #0b0f17;
+  color: #e5e7eb;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* A clear outline for people who move around with the Tab key */
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
+/* @apply pastes Tailwind classes into a class of our own. */
+@layer components {
+  .mono {
+    font-family: ui-monospace, Consolas, "Cascadia Mono", monospace;
+  }
+  .panel {
+    @apply rounded border border-gray-800 bg-gray-950/70 p-2.5;
+  }
+  .field {
+    @apply w-full rounded border border-gray-700 bg-gray-800 px-2 py-1 text-gray-100;
+  }
+  .field-bad {
+    @apply border-rose-500;
+  }
+  .btn {
+    @apply rounded border border-gray-700 bg-gray-800 px-2.5 py-1 text-gray-200 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-sky-600 bg-sky-700 text-white hover:bg-sky-600;
+  }
+  .plot-label {
+    fill: #94a3b8;
+    font-size: 8.5px;
+  }
+}

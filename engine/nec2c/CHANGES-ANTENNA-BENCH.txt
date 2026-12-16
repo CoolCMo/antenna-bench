@@ -1,0 +1,10 @@
+This is nec2c from https://github.com/KJ7LNW/nec2c (commit 55be1e0),
+changed on 2026-12-15 for Antenna Bench so it can run inside a web browser:
+
+  main.c   Signal-handling code is skipped when building for WebAssembly.
+           The output file uses a 1 MB write buffer.
+  nec2c.h  signal.h is not included when building for WebAssembly.
+
+No calculation was changed. Files not needed for the build were left out
+(sample inputs, the Fortran original, and the Linux configure scripts).
+License: GNU GPL version 3, see COPYING.
