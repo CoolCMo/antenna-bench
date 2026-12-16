@@ -89,7 +89,7 @@ export async function minimize(score: (x: number[]) => Promise<number>, start: n
 export type Goal = 'match' | 'bandwidth' | 'gain' | 'frontToBack';
 
 export const GOALS: { id: Goal; name: string; explain: string; beamsOnly?: boolean }[] = [
-  { id: 'match', name: 'Lowest SWR here', explain: 'Best match at the frequency at the top of the page.' },
+  { id: 'match', name: 'Lowest SWR here', explain: 'Best match at the frequency you picked.' },
   { id: 'bandwidth', name: 'Lowest SWR across the band', explain: 'Brings down the worst SWR between the sweep start and stop.' },
   { id: 'gain', name: 'Most gain', explain: 'Most gain in its best direction, while keeping SWR under 2:1.' },
   { id: 'frontToBack', name: 'Quietest off the back', explain: 'Best front-to-back ratio, while keeping SWR under 2:1 and most of the gain.', beamsOnly: true },

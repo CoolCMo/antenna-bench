@@ -43,8 +43,8 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
   return (
     <label className="block">
       <span className="mb-0.5 flex justify-between gap-2">
-        <span className="text-gray-400">{param.label}</span>
-        <span className="mono shrink-0 text-gray-200">{describeParam(param, value, units)}</span>
+        <span className="text-mute">{param.label}</span>
+        <span className="shrink-0 text-ink">{describeParam(param, value, units)}</span>
       </span>
       <input
         type="range"

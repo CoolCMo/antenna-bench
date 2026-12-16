@@ -19,7 +19,7 @@ const H = 160;
 const EDGE = { left: 36, right: 8, top: 8, bottom: 20 };
 
 interface Line {
-  color: string;
+  color: string; // a class name from index.css, such as "stroke-signal"
   values: number[];
   mhz?: number[]; // its own frequencies, if they differ from the chart's
   dashed?: boolean;
@@ -41,20 +41,20 @@ function Chart({ mhz, lines, low, high, ticks, marker }: { mhz: number[]; lines:
     <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label="Chart against frequency">
       {ticks.map(t => (
         <g key={t}>
-          <line x1={EDGE.left} x2={W - EDGE.right} y1={y(t)} y2={y(t)} stroke="#1f2937" />
+          <line x1={EDGE.left} x2={W - EDGE.right} y1={y(t)} y2={y(t)} className="stroke-ring" opacity={0.7} />
           <text x={EDGE.left - 4} y={y(t) + 3} textAnchor="end" className="plot-label">{t}</text>
         </g>
       ))}
       {marker >= first && marker <= last && (
-        <line x1={x(marker)} x2={x(marker)} y1={EDGE.top} y2={H - EDGE.bottom} stroke="#fbbf24" strokeDasharray="3 3" />
+        <line x1={x(marker)} x2={x(marker)} y1={EDGE.top} y2={H - EDGE.bottom} className="stroke-amber" strokeDasharray="3 3" />
       )}
       {lines.map(line => (
         <polyline
           key={line.color + (line.dashed ? ' dashed' : '')}
           points={line.values.map((v, i) => `${x((line.mhz ?? mhz)[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
           fill="none"
-          stroke={line.color}
-          strokeWidth={line.dashed ? 1.6 : 2}
+          className={line.color}
+          strokeWidth={line.dashed ? 1.6 : 2.2}
           strokeDasharray={line.dashed ? '4 2.5' : undefined}
         />
       ))}
@@ -80,6 +80,19 @@ function describeShift(shiftMHz: number): string {
   return `${kHz} kHz ${shiftMHz > 0 ? 'higher, so the real one acts a little short.' : 'lower, so the real one acts a little long.'}`;
 }
 
+/** SWR against frequency by itself, for the Pattern tab. */
+export function SwrChart({ points, toLine, markerMHz }: Pick<SweepChartsProps, 'points' | 'toLine' | 'markerMHz'>) {
+  const ratios = points.map(p => swr(toLine(p.impedance, p.frequencyMHz)));
+  const { top, ticks } = swrScale(ratios);
+  return <Chart mhz={points.map(p => p.frequencyMHz)} lines={[{ color: 'stroke-signal', values: ratios }]} low={1} high={top} ticks={ticks} marker={markerMHz} />;
+}
+
+/** The top of an SWR chart, from 3 to 10, and the figures to print up its side. */
+function swrScale(ratios: number[]): { top: number; ticks: number[] } {
+  const top = Math.min(10, Math.max(3, Math.ceil(Math.max(...ratios))));
+  return { top, ticks: top <= 5 ? Array.from({ length: top }, (_, i) => i + 1) : [1, 2, 3, 5, top].filter((t, i, all) => all.indexOf(t) === i) };
+}
+
 export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: SweepChartsProps) {
   const mhz = points.map(p => p.frequencyMHz);
   const atLine = points.map(p => toLine(p.impedance, p.frequencyMHz));
@@ -96,8 +109,7 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
   const realBest = realSwr.length > 0 ? realSwr.indexOf(Math.min(...realSwr)) : -1;
 
   const best = ratios.indexOf(Math.min(...ratios));
-  const top = Math.min(10, Math.max(3, Math.ceil(Math.max(...ratios, ...realSwr)))); // SWR scale: 3 to 10
-  const swrTicks = top <= 5 ? Array.from({ length: top }, (_, i) => i + 1) : [1, 2, 3, 5, top].filter((t, i, all) => all.indexOf(t) === i);
+  const { top, ticks: swrTicks } = swrScale([...ratios, ...realSwr]);
 
   // Width of the stretch around the best point that stays under 2:1.
   let from = best;
@@ -121,49 +133,49 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
   const marker = markerMHz >= mhz[0] && markerMHz <= mhz[mhz.length - 1] ? atLine[nearest] : null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <section className="panel">
         <div className="mb-1 flex justify-between gap-2">
-          <h3 className="font-medium text-gray-300">SWR (50 Ω)</h3>
-          <span className="mono text-emerald-400">Best {ratios[best].toFixed(2)} at {mhz[best].toFixed(3)} MHz</span>
+          <h3 className="heading">SWR (50 Ω)</h3>
+          <span className="text-mute">Best {ratios[best].toFixed(2)} at {mhz[best].toFixed(3)} MHz</span>
         </div>
-        <Chart mhz={mhz} lines={[{ color: '#34d399', values: ratios }, ...(real.length > 1 ? [{ color: '#f1f5f9', values: realSwr, mhz: realMhz, dashed: true }] : [])]} low={1} high={top} ticks={swrTicks} marker={markerMHz} />
-        <p className="text-gray-400">
+        <Chart mhz={mhz} lines={[{ color: 'stroke-signal', values: ratios }, ...(real.length > 1 ? [{ color: 'stroke-ink', values: realSwr, mhz: realMhz, dashed: true }] : [])]} low={1} high={top} ticks={swrTicks} marker={markerMHz} />
+        <p className="text-mute">
           {ratios[best] > 2
             ? 'SWR never drops below 2:1 in this range.'
             : `2:1 bandwidth: ${runsOffChart ? 'at least ' : ''}${((mhz[to] - mhz[from]) * 1000).toFixed(0)} kHz`}
         </p>
         {real.length > 1 && (
-          <p className="text-gray-200">
+          <p className="text-ink">
             Yours: best {realSwr[realBest].toFixed(2)} at {realMhz[realBest].toFixed(3)} MHz, {describeShift(realMhz[realBest] - mhz[best])}
           </p>
         )}
-        {measured.length > 0 && real.length < 2 && <p className="text-amber-200">Your measurement does not overlap this sweep. Press "Sweep the same range" below.</p>}
+        {measured.length > 0 && real.length < 2 && <p className="text-warn">Your measurement does not overlap this sweep. Press "Sweep the same range" below.</p>}
       </section>
 
       <section className="panel">
         <div className="mb-1 flex justify-between gap-2">
-          <h3 className="font-medium text-gray-300">
-            <span className="text-sky-400">R</span> and <span className="text-rose-400">X</span> (Ω)
+          <h3 className="heading">
+            <span className="text-signal">R</span> and <span className="text-second">X</span> (Ω)
           </h3>
-          <span className="mono text-sky-300">{resonance ? `Resonant at ${resonance.toFixed(3)} MHz` : 'No resonance in range'}</span>
+          <span className="text-mute">{resonance ? `Resonant at ${resonance.toFixed(3)} MHz` : 'No resonance in range'}</span>
         </div>
         <Chart
           mhz={mhz}
           lines={[
-            { color: '#38bdf8', values: r },
-            { color: '#fb7185', values: x },
-            ...(real.length > 1 ? [{ color: '#bae6fd', values: realR, mhz: realMhz, dashed: true }, { color: '#fecdd3', values: realX, mhz: realMhz, dashed: true }] : []),
+            { color: 'stroke-signal', values: r },
+            { color: 'stroke-second', values: x },
+            ...(real.length > 1 ? [{ color: 'stroke-signal', values: realR, mhz: realMhz, dashed: true }, { color: 'stroke-second', values: realX, mhz: realMhz, dashed: true }] : []),
           ]}
           low={low} high={high} ticks={zTicks} marker={markerMHz} />
-        {matchedBy && <p className="text-gray-400">Shown on the coax side of an ideal {matchedBy}.</p>}
-        {real.length > 1 && <p className="text-gray-400">Solid is the model. Dashed is your measurement.</p>}
+        {matchedBy && <p className="text-mute">Shown on the coax side of an ideal {matchedBy}.</p>}
+        {real.length > 1 && <p className="text-mute">Solid is the model. Dashed is your measurement.</p>}
       </section>
 
       <section className="panel">
-        <h3 className="mb-1 font-medium text-gray-300">Smith chart</h3>
+        <h3 className="heading mb-1">Smith chart</h3>
         <SmithChart model={atLine} measured={real.map(p => p.impedance)} marker={marker} />
-        <p className="text-gray-400">The center is a perfect match, and the green dashes are 2:1. The line runs from {mhz[0].toFixed(2)} to {mhz[mhz.length - 1].toFixed(2)} MHz. The amber dot is {markerMHz} MHz.</p>
+        <p className="text-mute">The center is a perfect match, and the green dashes are 2:1. The line runs from {mhz[0].toFixed(2)} to {mhz[mhz.length - 1].toFixed(2)} MHz. The amber dot is {markerMHz} MHz.</p>
       </section>
     </div>
   );

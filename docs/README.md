@@ -36,9 +36,9 @@ Insulated wire comes with a velocity factor. If you've measured yours, type it i
 - **Pick your dirt.** Salt water, sand, rock, farmland, city, or your own figures. If you're putting up a vertical, this matters more than you'd think.
 - **The usual tools.** SWR sweeps, how it does on other bands, a tuner calculator, a quarter-wave match, coax loss and ferrite chokes.
 
-Work in feet and inches or in metric. The Units menu is at the top.
+Work in feet and inches or in metric, on a light screen or a dark one. Both are under Settings. It starts out matching your computer, and it remembers what you pick.
 
-If you already use 4nec2, EZNEC or xnec2c, hit "Export .NEC" and take your antenna with you. It's the exact file the engine solved. (That file is always in meters, because NEC insists.)
+If you already use 4nec2, EZNEC or xnec2c, use "Print or export" and take your antenna with you. It's the exact file the engine solved. (That file is always in meters, because NEC insists.)
 
 ## How far to trust it
 
@@ -60,7 +60,7 @@ Farther than a guess. Not as far as an antenna analyzer.
 - **Your dirt.** The soil figures are the ones in the ARRL Antenna Book. Your yard didn't read the book.
 - **Hex beam gain.** This model says about 4.7 dBi in free space. Makers advertise 5.3 to 5.9. I'd believe the lower one until you've measured it.
 - **Transformers, coils and tuners** are treated as perfect. Real ones get warm.
-- **Choke numbers** are estimates. The Choke tab says where each one comes from.
+- **Choke numbers** are estimates. The ferrite choke calculator says where each one comes from.
 
 NEC-2 also can't do buried wire, or thick and thin pieces joined together. That's why the whole antenna, radials included, uses one material.
 

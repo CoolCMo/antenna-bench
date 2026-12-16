@@ -23,9 +23,9 @@ export class ErrorBoundary extends Component<Props, { message: string | null }> 
   render() {
     if (this.state.message === null) return this.props.children;
     return (
-      <div role="alert" className="m-4 rounded border border-rose-700 bg-rose-950 p-3 text-xs text-rose-200">
+      <div role="alert" className="m-4 rounded-md border border-bad bg-bad-back p-3 text-bad">
         <p className="mb-1 font-semibold">{this.props.name} stopped working.</p>
-        <p className="mono mb-2">{this.state.message}</p>
+        <p className="mb-2">{this.state.message}</p>
         <button className="btn" onClick={() => this.setState({ message: null })}>Try again</button>
       </div>
     );

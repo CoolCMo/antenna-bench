@@ -32,7 +32,7 @@ export function Measurement({ measured, units, error, onChange, onMatchSweep }: 
 
   return (
     <section className="panel space-y-2">
-      <h3 className="font-medium text-gray-300">Compare with a real measurement</h3>
+      <h3 className="heading">Compare with a real measurement</h3>
       {/* The browser's own file button is ugly and cannot be restyled, so hide it and
           let a button of ours press it. */}
       <input
@@ -44,15 +44,15 @@ export function Measurement({ measured, units, error, onChange, onMatchSweep }: 
         onChange={e => { open(e.target.files?.[0]); e.target.value = ''; }} // clearing it lets you pick the same file twice
       />
       {!measured && (
-        <p className="text-gray-400">Built it? Open the .s1p file from your NanoVNA and it is drawn over the model. The file stays on your computer.</p>
+        <p className="text-mute">Built it? Open the .s1p file from your NanoVNA and it is drawn over the model. The file stays on your computer.</p>
       )}
       {measured && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-gray-200" title={measured.fileName}>{measured.fileName}</span>
-            <button className="shrink-0 text-sky-300 underline" onClick={() => onChange(null)}>Remove</button>
+            <span className="min-w-0 truncate text-ink" title={measured.fileName}>{measured.fileName}</span>
+            <button className="shrink-0 link" onClick={() => onChange(null)}>Remove</button>
           </div>
-          <p className="text-gray-400">{measured.points.length} points, {first.toFixed(3)} to {last.toFixed(3)} MHz. Drawn as the white dashed line.</p>
+          <p className="text-mute">{measured.points.length} points, {first.toFixed(3)} to {last.toFixed(3)} MHz. Drawn as the dashed line.</p>
           <div className="grid grid-cols-2 items-end gap-2">
             <Select
               label="Measured through"
@@ -70,11 +70,11 @@ export function Measurement({ measured, units, error, onChange, onMatchSweep }: 
               />
             )}
           </div>
-          {measured.coaxId && <p className="text-gray-400">The coax is taken out of the figures. Its length has to be right to within a few inches on the higher bands.</p>}
+          {measured.coaxId && <p className="text-mute">The coax is taken out of the figures. Its length has to be right to within a few inches on the higher bands.</p>}
           <button className="btn w-full" onClick={() => onMatchSweep(first, last)}>Sweep the same range</button>
         </>
       )}
-      {error && <p role="alert" className="text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
       {!measured && <button className="btn w-full" onClick={() => picker.current?.click()}>Open .s1p file…</button>}
     </section>
   );

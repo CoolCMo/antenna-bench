@@ -132,33 +132,33 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
   };
 
   if (!open) {
-    return <button className="btn w-full" onClick={() => setOpen(true)} disabled={blocked !== null || choices.length === 0}>Tune it for me…</button>;
+    return <button className="btn btn-primary w-full" onClick={() => setOpen(true)} disabled={blocked !== null || choices.length === 0}>Tune it for me</button>;
   }
 
   const row = (name: string, key: keyof Figures, unit: string, digits: number) => outcome && (
-    <tr className="border-t border-gray-800">
-      <td className="py-0.5 text-gray-400">{name}</td>
-      <td className="mono text-right">{outcome.before[key].toFixed(digits)}{unit}</td>
-      <td className="mono text-right text-gray-100">{outcome.after[key].toFixed(digits)}{unit}</td>
+    <tr className="border-t border-line">
+      <td className="py-0.5 text-mute">{name}</td>
+      <td className="text-right">{outcome.before[key].toFixed(digits)}{unit}</td>
+      <td className="text-right text-ink">{outcome.after[key].toFixed(digits)}{unit}</td>
     </tr>
   );
   const isApplied = outcome?.better === true && outcome.changed.every(k => params[k] === outcome.to[k]);
 
   return (
-    <section className="panel space-y-2.5">
+    <section className="space-y-3 rounded-md border border-accent p-3">
       <div className="flex justify-between gap-2">
-        <h2 className="font-semibold text-gray-200">Tune it for me</h2>
-        <button className="text-gray-400 underline" onClick={() => { stop(); setOpen(false); setOutcome(null); }}>Close</button>
+        <h2 className="font-semibold text-ink">Tune it for me</h2>
+        <button className="text-mute underline" onClick={() => { stop(); setOpen(false); setOutcome(null); }}>Close</button>
       </div>
       <Select label="What do you want?" value={picked.id} options={goals} onChange={id => setGoal(id as Goal)} />
-      <p className="text-gray-400">{picked.explain}{picked.id === 'match' && alsoAt.length > 0 && ' On this antenna, that means every band it covers.'}</p>
+      <p className="text-mute">{picked.explain}{picked.id === 'match' && alsoAt.length > 0 && ' On this antenna, that means every band it covers.'}</p>
       <fieldset className="space-y-1" disabled={progress !== null}>
-        <legend className="mb-1 text-gray-400">It may change:</legend>
+        <legend className="mb-1 text-mute">It may change:</legend>
         {choices.map(p => (
-          <label key={p.key} className="flex cursor-pointer items-center gap-2 text-gray-300">
+          <label key={p.key} className="flex cursor-pointer items-center gap-2 text-ink">
             <input type="checkbox" checked={isTicked(p.key)} onChange={e => setTicks({ ...ticks, [p.key]: e.target.checked })} />
             <span className="flex-1">{p.label}</span>
-            <span className="mono text-gray-400">{describeParam(p, params[p.key], units)}</span>
+            <span className="text-mute">{describeParam(p, params[p.key], units)}</span>
           </label>
         ))}
       </fieldset>
@@ -166,20 +166,20 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
         <>
           <progress className="block h-1.5 w-full" value={progress.tries} max={progress.of} />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-gray-400" role="status">Try {progress.tries}, at most {progress.of}. {Number.isFinite(progress.swr) && `SWR ${progress.swr > 99 ? 'over 99' : progress.swr.toFixed(2)}`}</span>
+            <span className="text-mute" role="status">Try {progress.tries}, at most {progress.of}. {Number.isFinite(progress.swr) && `SWR ${progress.swr > 99 ? 'over 99' : progress.swr.toFixed(2)}`}</span>
             <button className="btn" onClick={stop}>Stop</button>
           </div>
         </>
       ) : (
         <button className="btn btn-primary w-full" onClick={start} disabled={blocked !== null || free.length === 0}>{free.length === 0 ? 'Tick something to change' : 'Start'}</button>
       )}
-      {error && <p role="alert" className="text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
       {outcome && (
         <div className="space-y-2" role="status">
           {outcome.better ? (
             <>
               <table className="w-full">
-                <thead className="text-gray-400"><tr><th /><th className="text-right font-normal">Before</th><th className="text-right font-normal">After</th></tr></thead>
+                <thead className="text-mute"><tr><th /><th className="text-right font-normal">Before</th><th className="text-right font-normal">After</th></tr></thead>
                 <tbody>
                   {row(outcome.where, 'worstSwr', ':1', 2)}
                   {row('Peak gain', 'gain', ' dBi', 1)}
@@ -187,20 +187,20 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
                   {outcome.changed.map(key => {
                     const p = template.params.find(x => x.key === key);
                     return p && (
-                      <tr key={key} className="border-t border-gray-800">
-                        <td className="py-0.5 text-gray-400">{p.label}</td>
-                        <td className="mono text-right">{describeParam(p, outcome.from[key], units)}</td>
-                        <td className="mono text-right text-gray-100">{describeParam(p, outcome.to[key], units)}</td>
+                      <tr key={key} className="border-t border-line">
+                        <td className="py-0.5 text-mute">{p.label}</td>
+                        <td className="text-right">{describeParam(p, outcome.from[key], units)}</td>
+                        <td className="text-right text-ink">{describeParam(p, outcome.to[key], units)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              {outcome.atLimit.length > 0 && <p className="text-amber-200">It ran into the limit of: {outcome.atLimit.join(', ')}. A different height or antenna may serve you better.</p>}
+              {outcome.atLimit.length > 0 && <p className="text-warn">It ran into the limit of: {outcome.atLimit.join(', ')}. A different height or antenna may serve you better.</p>}
               {isApplied && <button className="btn w-full" onClick={() => { onResult(outcome.from); setOutcome(null); }}>Put it back the way it was</button>}
             </>
           ) : (
-            <p className="text-gray-300">It tried, and could not improve on what you have. Let it change more settings, or pick a different goal.</p>
+            <p className="text-ink">It tried, and could not improve on what you have. Let it change more settings, or pick a different goal.</p>
           )}
         </div>
       )}

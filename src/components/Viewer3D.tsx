@@ -39,7 +39,7 @@ function toScene(x: number, y: number, z: number): Point3 {
 // ---------------------------------------------------------------------------
 // One antenna wire, drawn as a cylinder with rounded ends
 // ---------------------------------------------------------------------------
-function AntennaWire({ wire, thickness }: { wire: Wire; thickness: number }) {
+function AntennaWire({ wire, thickness, color }: { wire: Wire; thickness: number; color: string }) {
   const start = new THREE.Vector3(...toScene(wire.x1, wire.y1, wire.z1));
   const end = new THREE.Vector3(...toScene(wire.x2, wire.y2, wire.z2));
   const length = start.distanceTo(end);
@@ -55,33 +55,34 @@ function AntennaWire({ wire, thickness }: { wire: Wire; thickness: number }) {
     <mesh position={middle} quaternion={rotation}>
       {/* args = radius, length of the straight part, smoothness of the caps, sides */}
       <capsuleGeometry args={[thickness, length, 4, 12]} />
-      <meshStandardMaterial
-        color={wire.parasitic ? '#94a3b8' : '#38bdf8'}
-        emissive={wire.parasitic ? '#334155' : '#0284c7'}
-        emissiveIntensity={0.4}
-        roughness={0.4}
-      />
+      {/* "Basic" means a flat color that ignores lighting, so the wire always stands out. */}
+      <meshBasicMaterial color={color} />
     </mesh>
   );
 }
 
 // ---------------------------------------------------------------------------
-// The 3D radiation lobe: a ball whose surface is pushed in or out by the gain
+// The radiation pattern: a see-through mesh, pushed in or out by the gain
 // ---------------------------------------------------------------------------
-function RadiationLobe({ pattern, center, size }: { pattern: Pattern; center: Point3; size: number }) {
+//
+// HOW THE FAR SIDE GETS FAINT. The same lines are drawn twice. In between, we draw the
+// pattern's surface with color turned off. Nothing shows, but the graphics card still
+// notes how far away the surface is, in its "depth buffer".
+//   First pass:  every line, faint.
+//   Then:        the invisible surface.
+//   Second pass: every line, strong, but the card skips any that are behind the surface.
+// "renderOrder" sets who goes first. Smaller numbers are drawn earlier.
+function PatternMesh({ pattern, center, size, color }: { pattern: Pattern; center: Point3; size: number; color: string }) {
   // useMemo = keep the last result, and redo the work only when something in the
   // [list] at the bottom changes.
-  const geometry = useMemo(() => {
+  const { surface, lines } = useMemo(() => {
     const { thetaCount, phiCount, thetaStep, phiStep, gain } = pattern;
     const peak = gain.reduce((a, b) => Math.max(a, b), -Infinity);
-    const skip = 3; // use every 3rd elevation angle: plenty for a picture
-    const rows = Math.floor((thetaCount - 1) / skip) + 1;
 
-    // Corner points. Each needs three numbers: x, y, z.
+    // One corner point for every direction NEC solved. Each needs three numbers: x, y, z.
     const corners: number[] = [];
     for (let f = 0; f < phiCount; f++) {
-      for (let row = 0; row < rows; row++) {
-        const t = row * skip;
+      for (let t = 0; t < thetaCount; t++) {
         const r = size * plotRadius(peak - gain[f * thetaCount + t]);
         const theta = (t * thetaStep * Math.PI) / 180;
         const phi = (f * phiStep * Math.PI) / 180;
@@ -89,36 +90,57 @@ function RadiationLobe({ pattern, center, size }: { pattern: Pattern; center: Po
         corners.push(...toScene(r * Math.sin(theta) * Math.cos(phi), r * Math.sin(theta) * Math.sin(phi), r * Math.cos(theta)));
       }
     }
+    const points = new THREE.Float32BufferAttribute(corners, 3);
+    const at = (f: number, t: number) => (f % phiCount) * thetaCount + t; // which corner is which
 
-    // Triangles. Each is three corner numbers; two triangles fill one square patch.
+    // The surface: two triangles fill each square patch, three corner numbers apiece.
     const triangles: number[] = [];
     for (let f = 0; f < phiCount; f++) {
-      const next = (f + 1) % phiCount; // after the last column comes the first again
-      for (let row = 0; row < rows - 1; row++) {
-        const a = f * rows + row;
-        const b = next * rows + row;
-        triangles.push(a, a + 1, b, b, a + 1, b + 1);
+      for (let t = 0; t < thetaCount - 1; t++) {
+        triangles.push(at(f, t), at(f, t + 1), at(f + 1, t), at(f + 1, t), at(f, t + 1), at(f + 1, t + 1));
       }
     }
 
-    const shape = new THREE.BufferGeometry();
-    shape.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
-    shape.setIndex(triangles);
-    return shape;
+    // The lines. They run through every corner, so they curve smoothly, but there is one
+    // only every 10 degrees. Big antennas have narrow beams, so theirs are closer.
+    const fine = phiStep < 5;
+    const around = Math.round((fine ? 6 : 10) / phiStep);
+    const down = Math.round((fine ? 4 : 6) / thetaStep);
+    const pairs: number[] = []; // each line piece is two corner numbers
+    for (let t = down; t < thetaCount; t += down) {
+      for (let f = 0; f < phiCount; f++) pairs.push(at(f, t), at(f + 1, t));
+    }
+    for (let f = 0; f < phiCount; f += around) {
+      // All of these meet at the top, which would be a solid blot. Let only some reach it.
+      const reachesTop = (f / around) % 3 === 0;
+      for (let t = reachesTop ? 0 : down; t < thetaCount - 1; t++) pairs.push(at(f, t), at(f, t + 1));
+    }
+
+    const surface = new THREE.BufferGeometry();
+    surface.setAttribute('position', points);
+    surface.setIndex(triangles);
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute('position', points);
+    lines.setIndex(pairs);
+    return { surface, lines };
   }, [pattern, size]);
 
   // Graphics memory is not freed automatically for shapes we build ourselves. The
-  // function returned here runs when this shape is replaced or removed.
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  // function returned here runs when these shapes are replaced or removed.
+  useEffect(() => () => { surface.dispose(); lines.dispose(); }, [surface, lines]);
 
   return (
     <group position={center}>
-      <mesh geometry={geometry}>
-        <meshBasicMaterial color="#e879f9" transparent opacity={0.1} side={THREE.DoubleSide} depthWrite={false} />
+      <lineSegments geometry={lines} renderOrder={1}>
+        <lineBasicMaterial color={color} transparent opacity={0.24} depthWrite={false} />
+      </lineSegments>
+      <mesh geometry={surface} renderOrder={2}>
+        {/* polygonOffset pushes the surface back a hair, so it does not hide its own lines */}
+        <meshBasicMaterial colorWrite={false} transparent side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1.5} polygonOffsetUnits={1.5} />
       </mesh>
-      <mesh geometry={geometry}>
-        <meshBasicMaterial color="#e879f9" wireframe transparent opacity={0.22} depthWrite={false} />
-      </mesh>
+      <lineSegments geometry={lines} renderOrder={3}>
+        <lineBasicMaterial color={color} transparent opacity={0.75} depthWrite={false} />
+      </lineSegments>
     </group>
   );
 }
@@ -128,6 +150,7 @@ function RadiationLobe({ pattern, center, size }: { pattern: Pattern; center: Po
 // ---------------------------------------------------------------------------
 interface View {
   center: Point3; // the spot to look at
+  points: THREE.Vector3[]; // what must be in the picture
   radius: number; // size of a ball that holds everything we want to see
   lobeSize: number; // how big to draw the radiation pattern
 }
@@ -151,13 +174,27 @@ function FitCamera({ view, fitKey }: { view: View; fitKey: string }) {
     if (key === aimed.current.key && change < 1.67 && change > 0.6) return;
     aimed.current = { key, radius: view.radius };
 
-    // How far back must we stand for the ball to fit the picture, both ways?
+    // How far back must we stand for everything to fit the picture, both ways?
     const vertical = (camera.fov * Math.PI) / 360; // half the viewing angle, in radians
     const horizontal = Math.atan(Math.tan(vertical) * (size.width / size.height));
-    const distance = (view.radius * 1.1) / Math.sin(Math.min(vertical, horizontal));
-
-    const target = new THREE.Vector3(...view.center);
     const direction = new THREE.Vector3(0.62, 0.36, 0.7).normalize(); // from the front right, above
+    const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize(); // the picture's own "right"
+    const up = direction.clone().cross(right); // and its own "up"
+
+    // Aim at the middle of everything, as seen from here...
+    const along = (axis: THREE.Vector3) => view.points.map(p => p.dot(axis));
+    const middleOf = (n: number[]) => (Math.min(...n) + Math.max(...n)) / 2;
+    const target = new THREE.Vector3()
+      .addScaledVector(right, middleOf(along(right)))
+      .addScaledVector(up, middleOf(along(up)))
+      .addScaledVector(direction, middleOf(along(direction)));
+    // ...then step back until the last point fits, with a little room to spare.
+    const distance = 1.14 * Math.max(...view.points.map(p => {
+      const from = p.clone().sub(target);
+      return from.dot(direction) + Math.max(Math.abs(from.dot(right)) / Math.tan(horizontal), Math.abs(from.dot(up)) / Math.tan(vertical));
+    }));
+    // Look slightly low, which lifts the picture clear of the caption and the button.
+    target.addScaledVector(up, -0.07 * distance * Math.tan(vertical));
     camera.position.copy(target).addScaledVector(direction, distance);
     // oxlint-disable-next-line react/immutability -- three.js cameras are meant to be changed in place
     camera.near = distance / 100;
@@ -198,7 +235,21 @@ function measure(model: AntennaModel): View {
     box.expandByPoint(new THREE.Vector3(middle.x, 0, middle.z));
   }
   const sphere = box.getBoundingSphere(new THREE.Sphere());
+
+  // The points that must be in the picture: the ends of the wires, the foot of the mast,
+  // and a ring and a cap where the lobes are likely to reach.
+  const points = model.wires.flatMap(w => [new THREE.Vector3(...toScene(w.x1, w.y1, w.z1)), new THREE.Vector3(...toScene(w.x2, w.y2, w.z2))]);
+  if (box.min.y === 0) points.push(new THREE.Vector3(middle.x, 0, middle.z));
+  for (let angle = 0; angle < 360; angle += 45) {
+    const turn = (angle * Math.PI) / 180;
+    for (const rise of model.ground === 'free' ? [0.3, -0.3] : [0]) {
+      points.push(new THREE.Vector3(fx + lobeSize * Math.cos(turn), fy + lobeSize * rise, fz + lobeSize * Math.sin(turn)));
+    }
+  }
+  points.push(new THREE.Vector3(fx, fy + lobeSize, fz));
+
   return {
+    points,
     center: [sphere.center.x, sphere.center.y, sphere.center.z],
     radius: sphere.radius * 0.88, // the ball's corners are mostly empty, so move in a little
     lobeSize,
@@ -214,16 +265,27 @@ const SQUARES: Record<Units, { name: string; meters: number }[]> = {
   metric: [['10 cm', 0.1], ['1 m', 1], ['5 m', 5], ['10 m', 10], ['50 m', 50], ['100 m', 100]].map(([name, meters]) => ({ name: String(name), meters: Number(meters) })),
 };
 
+/**
+ * Colors for the 3D view. three.js cannot read the CSS names in index.css, so these are
+ * the same colors written out again. If you change one there, change it here too.
+ */
+const COLORS = {
+  light: { back: '#e9eeec', grid: '#82938d', axis: '#5f716b', pattern: '#0369a1', driven: '#15201d', other: '#7c8a85', mast: '#8b9994', feed: '#d98200', resistor: '#b42318', spacer: '#b42318' },
+  dark: { back: '#0c1311', grid: '#50665f', axis: '#7b938b', pattern: '#38bdf8', driven: '#e8efec', other: '#8c9a95', mast: '#6b7b75', feed: '#ffb020', resistor: '#ff9c8f', spacer: '#ff9c8f' },
+};
+
 interface Viewer3DProps {
   model: AntennaModel;
   pattern: Pattern | null;
   showPattern: boolean;
   showGrid: boolean;
   units: Units; // for the size of the ground squares
+  theme: 'light' | 'dark';
   fitKey: string; // when this text changes, the camera re-centers
 }
 
-export function Viewer3D({ model, pattern, showPattern, showGrid, units, fitKey }: Viewer3DProps) {
+export function Viewer3D({ model, pattern, showPattern, showGrid, units, theme, fitKey }: Viewer3DProps) {
+  const color = COLORS[theme];
   const view = measure(model);
   const feed = segmentPosition(model, model.feed);
   const feedAt = toScene(feed.x, feed.y, feed.z);
@@ -250,40 +312,39 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, units, fitKey 
 
   return (
     <>
-    {gridOn && <p className="pointer-events-none absolute right-3 top-3 z-10 text-gray-400">Ground squares: {square.name}</p>}
+    <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[60%] rounded bg-page px-2 py-1 text-sm text-mute">
+      {gridOn && `Ground squares are ${square.name}. `}Drag to turn, scroll to zoom.
+    </p>
     <Canvas
       camera={{ fov: 40 }}
       dpr={[1, 2]} // sharp on high-resolution screens, capped at 2x to save work
       frameloop="demand" // redraw only when something changes, which saves battery
       style={{ touchAction: 'none' }}
     >
-      <color attach="background" args={['#090d16']} />
-      <ambientLight intensity={1.2} />
-      <directionalLight position={[20, 30, 25]} intensity={1.6} />
-      <directionalLight position={[-20, 12, -20]} intensity={0.8} color="#7dd3fc" />
+      <color attach="background" args={[color.back]} />
 
       {/* "condition && <Thing/>" means: show Thing only when condition is true. */}
       {gridOn && (
-        <gridHelper key={`${square.name}-${squares}`} args={[square.meters * squares, squares, '#334155', '#1b2638']} />
+        <gridHelper key={`${square.name}-${squares}-${theme}`} args={[square.meters * squares, squares, color.axis, color.grid]} />
       )}
 
       {/* Mast, from the ground up to the feedpoint */}
-      {model.ground !== 'free' && <Line points={[[feedAt[0], 0, feedAt[2]], feedAt]} color="#22c55e" lineWidth={1.5} transparent opacity={0.55} />}
+      {model.ground !== 'free' && <Line points={[[feedAt[0], 0, feedAt[2]], feedAt]} color={color.mast} lineWidth={2.5} />}
 
       {/* Yagi or Moxon boom */}
-      {reflector && <Line points={[toScene(reflector.x1, 0, reflector.z1), toScene(noseX, 0, reflector.z1)]} color="#64748b" lineWidth={2} />}
+      {reflector && <Line points={[toScene(reflector.x1, 0, reflector.z1), toScene(noseX, 0, reflector.z1)]} color={color.other} lineWidth={3} />}
 
       {/* Moxon tip insulators */}
       {isMoxon && tips.map(([a, b]) => a && b && (
-        <Line key={a.tag} points={[toScene(a.x2, a.y2, a.z2), toScene(b.x2, b.y2, b.z2)]} color="#f43f5e" lineWidth={2} />
+        <Line key={a.tag} points={[toScene(a.x2, a.y2, a.z2), toScene(b.x2, b.y2, b.z2)]} color={color.spacer} lineWidth={2} />
       ))}
 
-      {model.wires.map(w => <AntennaWire key={w.tag} wire={w} thickness={thickness} />)}
+      {model.wires.map(w => <AntennaWire key={w.tag} wire={w} thickness={thickness} color={w.parasitic ? color.other : color.driven} />)}
 
       {/* Feedpoint */}
       <mesh position={feedAt}>
         <sphereGeometry args={[thickness * 2.6, 20, 20]} />
-        <meshBasicMaterial color="#fbbf24" />
+        <meshBasicMaterial color={color.feed} />
       </mesh>
 
       {/* Terminating resistor */}
@@ -292,12 +353,12 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, units, fitKey 
         return (
           <mesh key={r.tag} position={toScene(at.x, at.y, at.z)}>
             <sphereGeometry args={[thickness * 2.6, 20, 20]} />
-            <meshBasicMaterial color="#f43f5e" />
+            <meshBasicMaterial color={color.resistor} />
           </mesh>
         );
       })}
 
-      {showPattern && pattern && <RadiationLobe pattern={pattern} center={feedAt} size={view.lobeSize} />}
+      {showPattern && pattern && <PatternMesh pattern={pattern} center={feedAt} size={view.lobeSize} color={color.pattern} />}
 
       <OrbitControls makeDefault enableDamping />
       <FitCamera view={view} fitKey={fitKey} />

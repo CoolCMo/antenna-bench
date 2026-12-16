@@ -24,8 +24,8 @@ export function NumberField({ label, value, min, max, step = 1, whole = false, o
   const draftIsBad = draft !== null && !isValid(parseFloat(draft));
 
   return (
-    <label className="block text-gray-400">
-      <span className="block mb-1">{label}</span>
+    <label className="block text-mute">
+      <span className="mb-1.5 block truncate">{label}</span>
       <input
         type="number"
         min={min}
@@ -40,7 +40,7 @@ export function NumberField({ label, value, min, max, step = 1, whole = false, o
           if (isValid(n)) onChange(n);
         }}
         onBlur={() => setDraft(null)} // leaving the box shows the last good value
-        className={`field mono ${draftIsBad ? 'field-bad' : ''}`}
+        className={`field ${draftIsBad ? 'field-bad' : ''}`}
       />
     </label>
   );

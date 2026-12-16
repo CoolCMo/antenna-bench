@@ -1,58 +1,158 @@
 /* index.css - the look of the page.
    Most styling uses Tailwind: short class names written right in the .tsx files, such
-   as "p-3" for padding or "text-gray-400" for a color. The few pieces that repeat many
-   times get names of their own here. */
+   as "p-3" for padding. The colors and the few pieces that repeat many times are here. */
 @import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans"; /* the typeface, shipped with the program */
 
-:root {
-  color-scheme: dark; /* dark scroll bars and drop-down lists */
+/* ---------------------------------------------------------------------------
+   COLORS. Each one has a job and a name. Change it here and it changes everywhere.
+   A name that starts with -- is a "CSS variable".
+
+     accent   things you can press or slide      signal   the antenna's results, always blue
+     ink      main text, and the driven wire     mute     labels and explanations
+     page     behind the 3D view                 panel    the columns
+     amber    the feedpoint                      second   a second line on a chart
+   --------------------------------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light; /* tells the browser how to draw scroll bars and drop-down lists */
+  --ink: #15201d;
+  --mute: #52605b;
+  --page: #e9eeec;
+  --panel: #ffffff;
+  --field: #ffffff;
+  --line: #cbd4d0;
+  --ring: #b9c5c1;
+  --accent: #00695c;
+  --accent-hover: #00574c;
+  --on-accent: #ffffff;
+  --signal: #0369a1;
+  --second: #b42318;
+  --amber: #b86e00;
+  --good: #00695c;
+  --good-back: #e6f2ef;
+  --warn: #7a4a00;
+  --warn-back: #fff3dc;
+  --bad: #b42318;
+  --bad-back: #fdecea;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2352605b' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8efec;
+  --mute: #a3b1ac;
+  --page: #0c1311;
+  --panel: #141d1b;
+  --field: #1b2624;
+  --line: #34423e;
+  --ring: #435650;
+  --accent: #4fc7b1;
+  --accent-hover: #6fd6c3;
+  --on-accent: #062420;
+  --signal: #38bdf8;
+  --second: #ff9c8f;
+  --amber: #ffb020;
+  --good: #4fc7b1;
+  --good-back: #14302a;
+  --warn: #ffc861;
+  --warn-back: #2e2510;
+  --bad: #ff9c8f;
+  --bad-back: #3a1b17;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23a3b1ac' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+
+/* This teaches Tailwind our names, so "text-mute" and "bg-panel" work as class names.
+   "inline" makes it use the variable itself, which is what lets the theme change. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-ring: var(--ring);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-signal: var(--signal);
+  --color-second: var(--second);
+  --color-amber: var(--amber);
+  --color-good: var(--good);
+  --color-good-back: var(--good-back);
+  --color-warn: var(--warn);
+  --color-warn-back: var(--warn-back);
+  --color-bad: var(--bad);
+  --color-bad-back: var(--bad-back);
 }
 
 body {
   margin: 0;
-  background: #0b0f17;
-  color: #e5e7eb;
-  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.4 "IBM Plex Sans Variable", system-ui, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums; /* every digit the same width, so columns line up */
 }
 
 input[type="range"],
-input[type="checkbox"] {
-  accent-color: #38bdf8;
+input[type="checkbox"],
+progress {
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
-button:not(:disabled) {
+input[type="range"] {
+  height: 24px; /* a taller target for a finger */
+  margin: 0;
+}
+
+button:not(:disabled),
+summary {
   cursor: pointer;
 }
 
 /* A clear outline for people who move around with the Tab key */
 :focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 1px;
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
 }
 
 /* @apply pastes Tailwind classes into a class of our own. */
 @layer components {
-  .mono {
-    font-family: ui-monospace, Consolas, "Cascadia Mono", monospace;
-  }
+  /* One block of results in a column. A thin line separates it from the one above. */
   .panel {
-    @apply rounded border border-gray-800 bg-gray-950/70 p-2.5;
+    @apply border-t border-line pt-4 first:border-t-0 first:pt-0;
+  }
+  .heading {
+    @apply font-semibold text-ink;
   }
   .field {
-    @apply w-full rounded border border-gray-700 bg-gray-800 px-2 py-1 text-gray-100;
+    @apply min-h-11 w-full min-w-0 rounded-md border border-line bg-field px-3 font-semibold text-ink;
+  }
+  select.field {
+    @apply appearance-none pr-8;
+    background-image: var(--arrow);
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    text-overflow: ellipsis;
   }
   .field-bad {
-    @apply border-rose-500;
+    @apply border-bad;
   }
   .btn {
-    @apply rounded border border-gray-700 bg-gray-800 px-2.5 py-1 text-gray-200 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-line bg-field px-4 font-semibold text-ink hover:border-mute disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-sky-600 bg-sky-700 text-white hover:bg-sky-600;
+    @apply border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover;
+  }
+  .link {
+    @apply text-accent underline underline-offset-2;
+  }
+  .dialog {
+    @apply m-auto w-[calc(100%-2rem)] rounded-lg border border-line bg-panel p-5 text-ink backdrop:bg-black/60;
   }
   .plot-label {
-    fill: #94a3b8;
-    font-size: 8.5px;
+    fill: var(--mute);
+    font-size: 10px;
   }
 }

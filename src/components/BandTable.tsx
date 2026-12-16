@@ -47,16 +47,16 @@ export function BandTable({ model, toLine, blocked }: BandTableProps) {
 
   return (
     <section className="panel space-y-2">
-      <h3 className="font-medium text-gray-300">This same antenna on other bands</h3>
+      <h3 className="heading">This same antenna on other bands</h3>
       {!current && (
         <>
-          <p className="text-gray-400">Keeps the wires as they are and solves them on each ham band nearby.</p>
+          <p className="text-mute">Keeps the wires as they are and solves them on each ham band nearby.</p>
           <button className="btn w-full" onClick={run} disabled={blocked !== null}>Check {bands.length} bands</button>
         </>
       )}
       {current && (
         <table className="w-full">
-          <thead className="text-gray-400">
+          <thead className="text-mute">
             <tr>
               <th className="text-left font-normal">Band</th>
               <th className="text-right font-normal">SWR</th>
@@ -65,14 +65,14 @@ export function BandTable({ model, toLine, blocked }: BandTableProps) {
               <th className="text-right font-normal">F/B, dB</th>
             </tr>
           </thead>
-          <tbody className="mono">
+          <tbody className="">
             {current.results.map(r => {
               const ratio = swr(toLine(r.impedance, r.frequencyMHz));
               const peak = findPeak(r.pattern);
-              const color = ratio <= 2 ? 'text-emerald-400' : ratio <= 5 ? 'text-amber-300' : 'text-rose-400';
+              const color = ratio <= 2 ? 'text-good' : ratio <= 5 ? 'text-warn' : 'text-bad';
               return (
-                <tr key={r.frequencyMHz} className="border-t border-gray-800">
-                  <td className="py-0.5 text-gray-200">{BANDS.find(b => b.mhz === r.frequencyMHz)?.name}</td>
+                <tr key={r.frequencyMHz} className="border-t border-line">
+                  <td className="py-0.5 text-ink">{BANDS.find(b => b.mhz === r.frequencyMHz)?.name}</td>
                   <td className={`text-right ${color}`}>{ratio > 99 ? '>99' : ratio.toFixed(1)}</td>
                   <td className="text-right">{peak.gain.toFixed(1)}</td>
                   <td className="text-right">{peak.elevation}°</td>
@@ -83,9 +83,9 @@ export function BandTable({ model, toLine, blocked }: BandTableProps) {
           </tbody>
         </table>
       )}
-      {current && !current.done && <p className="text-gray-400">Solving {current.results.length + 1} of {bands.length}…</p>}
-      {current?.error && <p role="alert" className="text-rose-300">{current.error}</p>}
-      {current?.done && <p className="text-gray-400">SWR is at the coax with no tuner. Green is 2:1 or less. Amber is within reach of most tuners.</p>}
+      {current && !current.done && <p className="text-mute">Solving {current.results.length + 1} of {bands.length}…</p>}
+      {current?.error && <p role="alert" className="text-bad">{current.error}</p>}
+      {current?.done && <p className="text-mute">SWR is at the coax with no tuner. 2:1 or less is ready to go. Up to about 5:1 is within reach of most tuners.</p>}
     </section>
   );
 }

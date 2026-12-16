@@ -34,23 +34,23 @@ export function SmithChart({ model, measured, marker }: SmithChartProps) {
   return (
     <svg viewBox="-112 -112 224 224" className="mx-auto block w-full max-w-72" role="img" aria-label="Smith chart">
       <defs><clipPath id="inside"><circle r={R} /></clipPath></defs>
-      <circle r={R} fill="none" stroke="#475569" />
-      <g clipPath="url(#inside)" fill="none" stroke="#1e293b">
+      <circle r={R} fill="none" className="stroke-mute" />
+      <g clipPath="url(#inside)" fill="none" className="stroke-ring" opacity={0.8}>
         {/* Circles of equal resistance all touch the right-hand edge. */}
         {RESISTANCE.map(r => <circle key={r} cx={(R * r) / (1 + r)} r={R / (1 + r)} />)}
         {/* Arcs of equal reactance, above and below the middle. */}
         {REACTANCE.map(x => <circle key={x} cx={R} cy={-R / x} r={R / x} />)}
         {REACTANCE.map(x => <circle key={-x} cx={R} cy={R / x} r={R / x} />)}
-        <line x1={-R} x2={R} stroke="#334155" />
+        <line x1={-R} x2={R} />
       </g>
-      <circle r={R / 3} fill="none" stroke="#34d399" strokeDasharray="3 3" opacity={0.7} />
+      <circle r={R / 3} fill="none" className="stroke-accent" strokeDasharray="3 3" />
       {[0.5, 1, 2].map(r => <text key={r} x={(R * (r - 1)) / (r + 1) + 2} y={-2} className="plot-label">{r * 50}</text>)}
       <text x={0} y={-104} textAnchor="middle" className="plot-label">+X, inductive</text>
       <text x={0} y={110} textAnchor="middle" className="plot-label">−X, capacitive</text>
 
-      {measured.length > 1 && <polyline points={outline(measured)} fill="none" stroke="#f1f5f9" strokeWidth={1.6} strokeDasharray="4 2.5" />}
-      <polyline points={outline(model)} fill="none" stroke="#38bdf8" strokeWidth={2} strokeLinejoin="round" />
-      {dot && <circle cx={dot[0]} cy={dot[1]} r={3.2} fill="#fbbf24" />}
+      {measured.length > 1 && <polyline points={outline(measured)} fill="none" className="stroke-ink" strokeWidth={1.6} strokeDasharray="4 2.5" />}
+      <polyline points={outline(model)} fill="none" className="stroke-signal" strokeWidth={2.2} strokeLinejoin="round" />
+      {dot && <circle cx={dot[0]} cy={dot[1]} r={3.2} className="fill-amber" />}
     </svg>
   );
 }

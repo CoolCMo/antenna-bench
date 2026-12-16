@@ -1,4 +1,4 @@
-// coax.ts - transmission line math for the Coax and Match tabs.
+// coax.ts - transmission line math for the Tools tab.
 
 import type { Impedance } from '../types';
 import { wavelengthMeters } from './units';

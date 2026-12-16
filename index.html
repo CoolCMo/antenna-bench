@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Model wire antennas with the real NEC-2 engine, right in your browser." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Pick light or dark before anything is drawn, so a dark page never flashes white.
+      // src/theme.ts uses the same rules once the program is running.
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('theme'); } catch (e) { /* not allowed; use the computer's setting */ }
+        var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <title>Antenna Bench: NEC-2 antenna modeler</title>
   </head>
   <body>

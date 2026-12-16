@@ -90,7 +90,7 @@ export const MORE_TEMPLATES: Template[] = [
         wires: list.wires,
         feed: feedCenter(feed),
         facts: [{ label: 'Total length', meters: total }, { label: 'Short leg', meters: short }, { label: 'Long leg', meters: long }],
-        notes: [{ level: 'ok', text: 'Set the top of the page to the lowest band you want. The wire is cut slightly long so that the higher bands land where you need them, so the best match on the lowest band falls near its bottom edge. Use "Check bands" in the Sweep tab to see them all.' }, { level: 'ok', text: 'The two sides are unequal, so this antenna pushes current onto the outside of the coax. Put a good choke at the transformer. The model assumes it works perfectly.' }],
+        notes: [{ level: 'ok', text: 'Set the band to the lowest one you want. The wire is cut slightly long so that the higher bands land where you need them, so the best match on the lowest band falls near its bottom edge. Use "Check bands" in the SWR tab to see them all.' }, { level: 'ok', text: 'The two sides are unequal, so this antenna pushes current onto the outside of the coax. Put a good choke at the transformer. The model assumes it works perfectly.' }],
       };
     },
   },
@@ -98,7 +98,7 @@ export const MORE_TEMPLATES: Template[] = [
     id: 'fan',
     name: 'Fan Dipole (2 or 3 Bands)',
     group: 'Horizontal wires',
-    description: 'Two or three dipoles sharing one feedpoint. The frequency at the top of the page sets the longest one; add the higher bands here.',
+    description: 'Two or three dipoles sharing one feedpoint. The frequency you pick sets the longest one; add the higher bands here.',
     params: [
       heightParam(10.5),
       scaleParam('length', 'Longest dipole, scale'),
@@ -116,7 +116,7 @@ export const MORE_TEMPLATES: Template[] = [
         if (pick === 0) continue;
         const band = FAN_BANDS[pick - 1];
         if (band.mhz < ctx.frequencyMHz * 1.15 || dipoles.some(d => d.name === band.name)) {
-          notes.push({ level: 'warn', text: `${band.name} was left out. Each added band must be different, and higher than the ${ctx.frequencyMHz} MHz set at the top of the page.` });
+          notes.push({ level: 'warn', text: `${band.name} was left out. Each added band must be different, and higher than the ${ctx.frequencyMHz} MHz you picked.` });
         } else {
           dipoles.push({ name: band.name, mhz: band.mhz, scale });
         }
@@ -147,7 +147,7 @@ export const MORE_TEMPLATES: Template[] = [
         list.add(`${d.name} leg R`, [0, gap, z], [0, reach, z]);
         facts.push({ label: `${d.name} dipole, tip to tip`, meters: reach * 2 });
       });
-      notes.push({ level: 'ok', text: 'To see the other bands, open the Sweep tab and use "Check bands". The dipoles affect one another, so trim the longest first and the shortest last.' });
+      notes.push({ level: 'ok', text: 'To see the other bands, open the SWR tab and use "Check bands". The dipoles affect one another, so trim the longest first and the shortest last.' });
       return { wires: list.wires, feed: feedCenter(list.wires[feedTag - 1]), facts, notes, cutForMHz: highest, alsoAt: dipoles.slice(1).map(d => d.mhz) };
     },
   },

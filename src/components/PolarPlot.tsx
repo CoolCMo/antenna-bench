@@ -52,31 +52,29 @@ export function PolarPlot({ pattern, peakGain, kind, slice, overGround }: PolarP
     <svg viewBox={halfPlot ? '-128 -118 256 136' : '-128 -118 256 236'} className="block w-full" role="img" aria-label={`${kind} radiation plot`}>
       {RINGS.map(db => {
         const r = R * plotRadius(db);
-        const stroke = db === 0 ? '#475569' : '#1e293b';
         return (
           <g key={db}>
             {/* Path letters: M = move to, A = draw an arc */}
-            {halfPlot ? <path d={`M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0`} fill="none" stroke={stroke} /> : <circle r={r} fill="none" stroke={stroke} />}
+            {halfPlot ? <path d={`M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0`} fill="none" className="stroke-ring" /> : <circle r={r} fill="none" className="stroke-ring" />}
             <text x={3} y={-r + 8} className="plot-label">{db === 0 ? '' : `−${db}`}</text>
           </g>
         );
       })}
       {spokes.map(angle => {
         const [x, y] = place(angle, R);
-        return <line key={angle} x1={0} y1={0} x2={x} y2={y} stroke="#1e293b" />;
+        return <line key={angle} x1={0} y1={0} x2={x} y2={y} className="stroke-ring" opacity={0.5} />;
       })}
 
       <polygon
         points={outline.join(' ')}
-        fill={kind === 'azimuth' ? 'rgba(56,189,248,0.18)' : 'rgba(232,121,249,0.18)'}
-        stroke={kind === 'azimuth' ? '#38bdf8' : '#e879f9'}
-        strokeWidth={1.6}
+        className="fill-signal/12 stroke-signal"
+        strokeWidth={2.2}
         strokeLinejoin="round"
       />
 
       {kind === 'azimuth' ? (
         <>
-          <text x={0} y={-107} textAnchor="middle" className="plot-label">0° forward</text>
+          <text x={0} y={-107} textAnchor="middle" className="plot-label">Forward</text>
           <text x={-105} y={3} textAnchor="end" className="plot-label">90°</text>
           <text x={0} y={113} textAnchor="middle" className="plot-label">180°</text>
           <text x={105} y={3} className="plot-label">270°</text>
@@ -86,7 +84,7 @@ export function PolarPlot({ pattern, peakGain, kind, slice, overGround }: PolarP
           <text x={0} y={-107} textAnchor="middle" className="plot-label">straight up</text>
           <text x={halfPlot ? R : R + 4} y={halfPlot ? 13 : 3} textAnchor={halfPlot ? 'end' : 'start'} className="plot-label">{slice}°</text>
           <text x={halfPlot ? -R : -R - 4} y={halfPlot ? 13 : 3} textAnchor={halfPlot ? 'start' : 'end'} className="plot-label">{(slice + 180) % 360}°</text>
-          {overGround && <line x1={-R - 8} y1={0} x2={R + 8} y2={0} stroke="#22c55e" strokeWidth={1.5} />}
+          {overGround && <line x1={-R - 8} y1={0} x2={R + 8} y2={0} className="stroke-mute" strokeWidth={1.5} />}
         </>
       )}
     </svg>
