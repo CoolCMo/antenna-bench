@@ -19,14 +19,20 @@
 // take to 4nec2, EZNEC or xnec2c describes the same antenna you saw here.
 
 import type { AntennaModel } from '../types';
+import { wavelengthMeters } from './units';
 
 export const REAL_GROUND = { dielectric: 13, conductivity: 0.005 }; // "average" soil
 
-/** Angles to report. Free space needs a full sphere; over ground, the top half. */
-export function patternGrid(ground: AntennaModel['ground']) {
-  return ground === 'free'
-    ? { thetaStep: 2, thetaCount: 91, phiStep: 5, phiCount: 72 } // 0 to 180 degrees
-    : { thetaStep: 1, thetaCount: 91, phiStep: 5, phiCount: 72 }; // 0 to 90 degrees
+/**
+ * Angles to report. Free space needs a full sphere; over ground, the top half.
+ * Antennas many wavelengths long have narrow beams, so they get finer compass steps.
+ */
+export function patternGrid(model: AntennaModel) {
+  const reach = Math.max(...model.wires.flatMap(w => [Math.hypot(w.x1, w.y1), Math.hypot(w.x2, w.y2)]));
+  const phi = reach > 1.5 * wavelengthMeters(model.frequencyMHz) ? { phiStep: 2, phiCount: 180 } : { phiStep: 5, phiCount: 72 };
+  return model.ground === 'free'
+    ? { thetaStep: 2, thetaCount: 91, ...phi } // 0 to 180 degrees
+    : { thetaStep: 1, thetaCount: 91, ...phi }; // 0 to 90 degrees
 }
 
 /** The LD cards. They depend on frequency, so a sweep writes them again at each step. */
@@ -67,7 +73,7 @@ function modelCards(model: AntennaModel): string[] {
 
 /** A deck for one frequency with the full 3D pattern. */
 export function pointDeck(model: AntennaModel): string {
-  const g = patternGrid(model.ground);
+  const g = patternGrid(model);
   return [
     ...modelCards(model),
     ...loadingCards(model, model.frequencyMHz),

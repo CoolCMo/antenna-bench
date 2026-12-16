@@ -27,7 +27,7 @@ function build(id: string, frequencyMHz: number, ground: Ground, changes: Record
   const params = { ...startingParams(template), ...changes };
   return buildDesign(template, params, { frequencyMHz, ground, conductor, segmentsPerHalfWave: template.segments ?? 15 }).model;
 }
-const solve = (model: AntennaModel) => parsePoint(runNec(program, pointDeck(model)), patternGrid(model.ground), model.resistors);
+const solve = (model: AntennaModel) => parsePoint(runNec(program, pointDeck(model)), patternGrid(model), model.resistors);
 
 /** A plain center-fed wire in free space, for comparing with theory. */
 function thinDipole(lengthMeters: number, frequencyMHz: number, radius: number, loading: ReturnType<AntennaModel['loadingAt']>): AntennaModel {
@@ -71,7 +71,7 @@ describe('NEC-2 engine', () => {
   });
 
   it('explains a deck it cannot solve', () => {
-    expect(() => parsePoint(runNec(program, 'CE\nGW 1 5 0 0 0 0 0 1 0.001\nGE 0\nEN\n'), patternGrid('free'))).toThrow(/NEC-2/);
+    expect(() => parsePoint(runNec(program, 'CE\nGW 1 5 0 0 0 0 0 1 0.001\nGE 0\nEN\n'), patternGrid(build('dipole', 14.15, 'free')))).toThrow(/NEC-2/);
   });
 });
 

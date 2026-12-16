@@ -404,7 +404,7 @@ export default function App() {
                   </div>
                   <label className="my-1.5 flex items-center gap-2 text-gray-400">
                     <span className="shrink-0">Azimuth</span>
-                    <input type="range" min={0} max={355} step={5} value={elevationPhi} onChange={e => setElevationCut(Number(e.target.value))} className="min-w-0 flex-1" />
+                    <input type="range" min={0} max={360 - result.pattern.phiStep} step={result.pattern.phiStep} value={elevationPhi} onChange={e => setElevationCut(Number(e.target.value))} className="min-w-0 flex-1" />
                     <span className="mono w-8 text-right text-gray-200">{elevationPhi}°</span>
                   </label>
                   <PolarPlot pattern={result.pattern} peakGain={peak.gain} kind="elevation" slice={elevationPhi} overGround={ground !== 'free'} />

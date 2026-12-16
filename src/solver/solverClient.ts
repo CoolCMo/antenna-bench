@@ -55,7 +55,7 @@ const bandRunner = new NecRunner();
 
 export async function solvePoint(model: AntennaModel): Promise<PointResult> {
   const report = await pointRunner.run(pointDeck(model));
-  return parsePoint(report, patternGrid(model.ground), model.resistors);
+  return parsePoint(report, patternGrid(model), model.resistors);
 }
 
 export async function solveSweep(model: AntennaModel, startMHz: number, stopMHz: number, steps: number): Promise<SweepPoint[]> {
@@ -83,6 +83,6 @@ export async function solveBands(model: AntennaModel, megahertz: number[], onRes
     const there = atFrequency(model, mhz);
     const report = await bandRunner.run(pointDeck(there));
     if (isCancelled()) return;
-    onResult(parsePoint(report, patternGrid(there.ground), there.resistors));
+    onResult(parsePoint(report, patternGrid(there), there.resistors));
   }
 }
