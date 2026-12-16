@@ -341,12 +341,12 @@ export default function App() {
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         {/* ---------- Left: the design ---------- */}
-        <section aria-label="Design" className="order-2 shrink-0 space-y-4 overflow-y-auto border-t border-line bg-panel p-4 lg:order-1 lg:w-68 lg:border-r lg:border-t-0 xl:w-75 xl:p-5">
+        <section aria-label="Design" className="order-2 shrink-0 space-y-4 overflow-y-auto border-t border-line bg-panel p-4 lg:order-1 lg:w-72 lg:border-r lg:border-t-0 xl:w-78 xl:p-5">
           <div>
             <Select label="Antenna" value={templateId} options={TEMPLATES} onChange={pickTemplate} />
             <p className="mt-2 text-sm text-mute">{template.description}</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[5fr_6fr] gap-3">
             <Select label="Band" value={band} options={band ? BANDS : [{ id: '', name: 'Custom' }, ...BANDS]} onChange={pickBand} />
             <NumberField label="Frequency, MHz" value={frequencyMHz} min={1} max={500} step={0.05} onChange={typeFrequency} />
           </div>

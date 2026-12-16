@@ -106,6 +106,13 @@ input[type="range"] {
   margin: 0;
 }
 
+/* Slim scroll bars in our own colors. The regular Windows ones are wide enough to
+   squeeze the settings. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ring) transparent;
+}
+
 button:not(:disabled),
 summary {
   cursor: pointer;

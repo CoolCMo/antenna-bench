@@ -59,7 +59,7 @@ const FAN_CHOICES = ['None', ...FAN_BANDS.map(b => b.name)];
 export const MORE_TEMPLATES: Template[] = [
   {
     id: 'ocfd',
-    name: 'Off-Center-Fed Dipole (Windom)',
+    name: 'OCF Dipole (Windom)',
     group: 'Horizontal wires',
     description: 'A half-wave wire fed about a third of the way along, so one antenna gives a usable match on several bands.',
     match: p => ({ transformer: [4, 6, 1][p.ratio] }),
