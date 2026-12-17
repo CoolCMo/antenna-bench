@@ -9,6 +9,13 @@ import { version } from '../../package.json';
 
 const SOURCE = 'https://github.com/CoolCMo/antenna-bench';
 const SUPPORT = 'https://ko-fi.com/qsldesignfoundry';
+const SIBLING = 'https://great-circle-visualizer.christophercmoore.workers.dev/';
+
+// Put together here, not written out, so the simpler programs that collect addresses for
+// spam don't find it. The subject line says which version the message is about.
+const FEEDBACK = ['qsldesignfoundry', 'gmail.com'].join('@');
+const MAILTO = `mailto:${FEEDBACK}?subject=${encodeURIComponent(`Antenna Bench ${version}`)}`;
+
 const base = import.meta.env.BASE_URL; // the folder the site lives in, from vite.config.ts
 
 export function About() {
@@ -20,16 +27,24 @@ export function About() {
     <footer className="flex shrink-0 items-center justify-between gap-5 border-t border-line bg-panel px-5 text-xs text-mute">
       {/* The same credit and the same wording as the Great Circle visualizer. */}
       <p className="py-1.5">
-        © 2026 Christopher C. Moore. Every feature here is free. If this tool's useful to you, {link(SUPPORT, 'a one-time contribution')} is
+        A free tool from QSL | Design Foundry. ©&nbsp;2026 Christopher C. Moore. Every feature here is free. If this tool's useful to you, <span className="whitespace-nowrap">{link(SUPPORT, 'a one-time contribution')}</span> is
         welcome but never required.
       </p>
-      <button className="min-h-7 shrink-0 hover:text-ink" onClick={() => box.current?.showModal()}>About &amp; license</button>
+      <div className="flex shrink-0 flex-col items-end gap-x-5 sm:flex-row sm:items-center">
+        <a className="flex min-h-7 items-center hover:text-ink" href={SIBLING} target="_blank" rel="noreferrer">Beam heading map</a>
+        <a className="flex min-h-7 items-center hover:text-ink" href={MAILTO}>Send feedback</a>
+        <button className="min-h-7 hover:text-ink" onClick={() => box.current?.showModal()}>About &amp; license</button>
+      </div>
 
       {/* <dialog> is the browser's own pop-up box. It handles the Esc key for us. */}
       <dialog ref={box} aria-label="About Antenna Bench" className="dialog max-w-lg">
         <div className="space-y-2.5">
           <h2 className="text-lg font-semibold">Antenna Bench {version}</h2>
           <p>Copyright © 2026 Christopher C. Moore. Free to use, and everything runs on your own computer. Nothing you design is uploaded.</p>
+          <p>
+            A free tool from QSL | Design Foundry. For beam headings, try the {link(SIBLING, 'Great Circle Azimuth and Beam Width Visualizer')}.
+            Questions or problems? Write to <a className="link" href={MAILTO}>{FEEDBACK}</a>.
+          </p>
           <p>The math is done by nec2c, Neoklis Kyriazis 5B4AZ's C translation of NEC-2, from the version kept by KJ7LNW.</p>
           <p>
             This is free software under the {link(`${base}license.txt`, 'GNU General Public License')}, version 3 or later. You may copy, change
