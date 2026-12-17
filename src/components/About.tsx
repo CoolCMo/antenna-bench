@@ -27,7 +27,7 @@ export function About() {
     <footer className="flex shrink-0 items-center justify-between gap-5 border-t border-line bg-panel px-5 text-xs text-mute">
       {/* The same credit and the same wording as the Great Circle visualizer. */}
       <p className="py-1.5">
-        A free tool from QSL | Design Foundry. ©&nbsp;2026 Christopher C. Moore. Every feature here is free. If this tool's useful to you, <span className="whitespace-nowrap">{link(SUPPORT, 'a one-time contribution')}</span> is
+        ©&nbsp;2026 Christopher C. Moore. Every feature here is free. If this tool's useful to you, <span className="whitespace-nowrap">{link(SUPPORT, 'a one-time contribution')}</span> is
         welcome but never required.
       </p>
       <div className="flex shrink-0 flex-col items-end gap-x-5 sm:flex-row sm:items-center">

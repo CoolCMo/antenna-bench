@@ -38,6 +38,7 @@ import { NumberField } from './components/NumberField';
 import { ParamControl } from './components/ParamControl';
 import { PolarPlot } from './components/PolarPlot';
 import { SweepCharts, SwrChart } from './components/SweepCharts';
+import { Wordmark } from './components/Wordmark';
 import { THEME_CHOICES, useTheme, type ThemeChoice } from './theme';
 
 // The 3D library is the biggest part of the program. "lazy" downloads it separately,
@@ -298,9 +299,12 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 xl:px-5">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4">
-          <h1 className="text-xl font-bold">Antenna Bench</h1>
-          <p className="truncate text-mute">{template.name.replace(/ \(.*\)/, '')} for {where}</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-4">
+            <h1 className="text-xl leading-7 font-bold">Antenna Bench</h1>
+            <p className="truncate text-mute">{template.name.replace(/ \(.*\)/, '')} for {where}</p>
+          </div>
+          <Wordmark className="h-4 text-mute" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Designs design={design} onOpen={openDesign} />
