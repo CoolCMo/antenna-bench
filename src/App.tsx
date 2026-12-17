@@ -33,6 +33,7 @@ import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select, TunerCal
 import { Designs } from './components/Designs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Figure, Fold, Menu, Tabs } from './components/Layout';
+import { No3D } from './components/No3D';
 import { Measurement } from './components/Measurement';
 import { NumberField } from './components/NumberField';
 import { ParamControl } from './components/ParamControl';
@@ -421,7 +422,7 @@ export default function App() {
             <Figure name="Feedpoint" value={result ? shortImpedance(result.impedance) : '—'} unit="Ω" note={matchedBy && lineZ ? `${shortImpedance(lineZ)} Ω after the ${matchedBy}` : solving ? 'Solving…' : undefined} />
           </dl>
           <div className="relative h-[55vh] min-h-72 lg:h-auto lg:min-h-0 lg:flex-1">
-            <ErrorBoundary name="The 3D view">
+            <ErrorBoundary name="The 3D view" explain={(message, retry) => (/webgl/i.test(message) ? <No3D onRetry={retry} /> : null)}>
               <Suspense fallback={<p className="p-5 text-mute">Loading the 3D view…</p>}>
                 <div className="absolute inset-0">
                   <Viewer3D
@@ -435,8 +436,8 @@ export default function App() {
                   />
                 </div>
               </Suspense>
+              <button className="btn absolute bottom-3 right-3" onClick={() => setFitCount(fitCount + 1)}>Reset view</button>
             </ErrorBoundary>
-            <button className="btn absolute bottom-3 right-3" onClick={() => setFitCount(fitCount + 1)}>Reset view</button>
           </div>
         </main>
 
