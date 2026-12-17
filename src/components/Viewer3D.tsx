@@ -270,8 +270,8 @@ const SQUARES: Record<Units, { name: string; meters: number }[]> = {
  * the same colors written out again. If you change one there, change it here too.
  */
 const COLORS = {
-  light: { back: '#e9eeec', grid: '#82938d', axis: '#5f716b', pattern: '#0369a1', driven: '#15201d', other: '#7c8a85', mast: '#8b9994', feed: '#d98200', resistor: '#b42318', spacer: '#b42318' },
-  dark: { back: '#0c1311', grid: '#50665f', axis: '#7b938b', pattern: '#38bdf8', driven: '#e8efec', other: '#8c9a95', mast: '#6b7b75', feed: '#ffb020', resistor: '#ff9c8f', spacer: '#ff9c8f' },
+  light: { back: '#e9eef6', grid: '#7f8fab', axis: '#5b6b89', pattern: '#0369a1', driven: '#121a2e', other: '#77859e', mast: '#8794ac', feed: '#d98200', resistor: '#b42318', spacer: '#b42318' },
+  dark: { back: '#0a1020', grid: '#4b5f86', axis: '#7a90bb', pattern: '#4fc3f7', driven: '#e7ecf5', other: '#8f9db8', mast: '#6b7a98', feed: '#ffb020', resistor: '#ff9c8f', spacer: '#ff9c8f' },
 };
 
 interface Viewer3DProps {

@@ -6,6 +6,8 @@
 
 /* ---------------------------------------------------------------------------
    COLORS. Each one has a job and a name. Change it here and it changes everywhere.
+   The navy and light blue come from the Great Circle Azimuth and Beam Width Visualizer,
+   so the two tools look like they belong together.
    A name that starts with -- is a "CSS variable".
 
      accent   things you can press or slide      signal   the antenna's results, always blue
@@ -16,15 +18,15 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light; /* tells the browser how to draw scroll bars and drop-down lists */
-  --ink: #15201d;
-  --mute: #52605b;
-  --page: #e9eeec;
+  --ink: #121a2e;
+  --mute: #4f5d78;
+  --page: #e9eef6;
   --panel: #ffffff;
   --field: #ffffff;
-  --line: #cbd4d0;
-  --ring: #b9c5c1;
-  --accent: #00695c;
-  --accent-hover: #00574c;
+  --line: #cbd5e6;
+  --ring: #b4c1d8;
+  --accent: #1f6f9e;
+  --accent-hover: #18587e;
   --on-accent: #ffffff;
   --signal: #0369a1;
   --second: #b42318;
@@ -35,31 +37,31 @@
   --warn-back: #fff3dc;
   --bad: #b42318;
   --bad-back: #fdecea;
-  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2352605b' stroke-width='1.8'/%3E%3C/svg%3E");
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%234f5d78' stroke-width='1.8'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e8efec;
-  --mute: #a3b1ac;
-  --page: #0c1311;
-  --panel: #141d1b;
-  --field: #1b2624;
-  --line: #34423e;
-  --ring: #435650;
-  --accent: #4fc7b1;
-  --accent-hover: #6fd6c3;
-  --on-accent: #062420;
-  --signal: #38bdf8;
+  --ink: #e7ecf5;
+  --mute: #9aabcc;
+  --page: #0a1020;
+  --panel: #121a2e;
+  --field: #0d1526;
+  --line: #2a3b58;
+  --ring: #3d5074;
+  --accent: #4fc3f7;
+  --accent-hover: #81d4fa;
+  --on-accent: #0a1020;
+  --signal: #4fc3f7;
   --second: #ff9c8f;
   --amber: #ffb020;
-  --good: #4fc7b1;
-  --good-back: #14302a;
+  --good: #4ade80;
+  --good-back: #112f2b;
   --warn: #ffc861;
   --warn-back: #2e2510;
   --bad: #ff9c8f;
   --bad-back: #3a1b17;
-  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23a3b1ac' stroke-width='1.8'/%3E%3C/svg%3E");
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%239aabcc' stroke-width='1.8'/%3E%3C/svg%3E");
 }
 
 /* This teaches Tailwind our names, so "text-mute" and "bg-panel" work as class names.
