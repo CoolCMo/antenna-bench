@@ -21,6 +21,7 @@ import { formatCut, formatThickness, metersTo, toMeters, wavelengthMeters } from
 import { designToText, FIRST_DESIGN, textToDesign, type DesignState } from '../src/model/designLink';
 import { fromShare, minimize, scorePattern, tunableParams } from '../src/model/optimize';
 import { gammaToZ, readTouchstone, removeCoax, zToGamma } from '../src/model/touchstone';
+import { aimAdvice } from '../src/model/advice';
 import { runNec } from '../src/solver/engine';
 import type { AntennaModel, Ground } from '../src/types';
 
@@ -519,4 +520,16 @@ describe('automatic tuning', () => {
     const result = solve(build('yagi', 14.15, 'free'));
     expect(scorePattern('gain', result, { R: 50, X: 0 }, 7)).toBeLessThan(scorePattern('gain', result, { R: 10, X: 0 }, 7));
   });
+});
+
+describe('the beginner advice on which way to turn an antenna', () => {
+  const advice = (id: string, changes: Record<string, number> = {}) => {
+    const model = build(id, 14.15, 'real', changes);
+    const { pattern } = solve(model);
+    return aimAdvice(model, pattern, findPeak(pattern));
+  };
+  it('hangs a dipole square to where you want to reach', () => expect(advice('dipole')).toMatch(/run it north and south/));
+  it('says direction hardly matters for a very low dipole', () => expect(advice('dipole', { height: 3 })).toMatch(/goes up, not out/));
+  it('says a vertical works the same all around', () => expect(advice('vertical')).toMatch(/doesn't matter which way/));
+  it('points a Yagi forward', () => expect(advice('yagi')).toMatch(/Forward faces the place/));
 });

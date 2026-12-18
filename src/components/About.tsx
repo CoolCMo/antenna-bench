@@ -45,7 +45,15 @@ export function About() {
             A free tool from QSL | Design Foundry. For beam headings, try the {link(SIBLING, 'Great Circle Azimuth and Beam Width Visualizer')}.
             Questions or problems? Write to <a className="link" href={MAILTO}>{FEEDBACK}</a>.
           </p>
-          <p>The math is done by nec2c, Neoklis Kyriazis 5B4AZ's C translation of NEC-2, from the version kept by KJ7LNW.</p>
+          <p>
+            This stands on other people's work. Gerald Burke and Andrew Poggio created NEC at Lawrence Livermore National Laboratory. The
+            math here is done by nec2c, Neoklis Kyriazis 5B4AZ's C translation of NEC-2, from the version kept by KJ7LNW. The rhombic and
+            the quad were checked against designs published by L. B. Cebik, W4RNL.
+          </p>
+          <p>
+            Ready for more? EZNEC by Roy Lewallen, W7EL, and 4nec2 by Arie Voors are full modeling programs. Both are free, and both open the
+            .NEC files you export here.
+          </p>
           <p>
             This is free software under the {link(`${base}license.txt`, 'GNU General Public License')}, version 3 or later. You may copy, change
             and share it under those terms. It comes with no warranty of any kind. The source code is {link(SOURCE, 'on GitHub')}. Other

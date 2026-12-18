@@ -2,6 +2,7 @@
 // figures across the top. None of them knows anything about antennas.
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Tip } from './Tips';
 
 /** A row of tab buttons. <T extends string> lets it work with any set of tab names. */
 export function Tabs<T extends string>({ tabs, active, onPick }: { tabs: Record<T, string>; active: T; onPick: (tab: T) => void }) {
@@ -108,10 +109,10 @@ export function StickyFigures({ watch, dim, figures }: { watch: RefObject<HTMLEl
 }
 
 /** One of the big figures across the top. */
-export function Figure({ name, value, unit, note }: { name: string; value: string; unit?: string; note?: string }) {
+export function Figure({ name, value, unit, note, tip }: { name: string; value: string; unit?: string; note?: string; tip: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-mute">{name}</dt>
+      <dt className="truncate pb-1 text-mute"><Tip text={tip}>{name}</Tip></dt>
       <dd>
         <span className="whitespace-nowrap text-xl font-semibold leading-tight xl:text-2xl">
           {value}

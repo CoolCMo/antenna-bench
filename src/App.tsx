@@ -14,6 +14,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AntennaModel, Check, Impedance, PointResult, SweepPoint } from './types';
+import { aimAdvice } from './model/advice';
 import { checkModel, checkPowerBalance, describeMatching, designMatching, findPeak, frontToBack, gainAt, lineSide, swr, wireLength } from './model/analysis';
 import { BANDS } from './model/bands';
 import { buildDesign } from './model/buildModel';
@@ -32,6 +33,7 @@ import { BandTable } from './components/BandTable';
 import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select, TunerCalculator } from './components/Calculators';
 import { Designs } from './components/Designs';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Tip, TipsButton, TipsCheckbox } from './components/Tips';
 import { Figure, Fold, Menu, StickyFigures, Tabs } from './components/Layout';
 import { No3D } from './components/No3D';
 import { Measurement } from './components/Measurement';
@@ -66,6 +68,50 @@ const CHECK_STYLES: Record<Check['level'], string> = {
 function rateSwr(ratio: number): string {
   return ratio <= 1.5 ? 'Good' : ratio <= 2 ? 'Fine' : ratio <= 5 ? 'Needs a tuner' : 'Far off';
 }
+
+/**
+ * What the beginner tips say. Each one answers two questions: what is this, and what's normal?
+ * They are kept together so they're easy to check and to reword.
+ */
+const TIPS = {
+  swr: (
+    <>
+      <p>How well the antenna suits your radio and 50-ohm coax. Lower is better, and 1 is perfect.</p>
+      <p>Up to 1.5 is good, and 2 is fine. Above that, many radios cut their power to protect themselves, so you'd use a tuner.</p>
+    </>
+  ),
+  gain: (
+    <>
+      <p>How strong the signal is in its best direction, compared with an imaginary antenna that sends equally in every direction.</p>
+      <p>A plain dipole is about 2 in free space, and often 5 to 8 over real ground. Verticals read lower but can still work far away. Adding 3 is like doubling your power in that direction.</p>
+    </>
+  ),
+  takeoff: (
+    <>
+      <p>How high above the horizon the signal is strongest.</p>
+      <p>Low angles, under about 20°, suit distant stations. High angles suit stations within a few hundred miles. Raising a horizontal antenna usually lowers the angle.</p>
+    </>
+  ),
+  back: (
+    <>
+      <p>How much weaker the signal is behind the antenna than in front of it.</p>
+      <p>Zero is normal for a dipole, which works the same both ways. Beams often reach 10 to 25.</p>
+    </>
+  ),
+  feedpoint: (
+    <>
+      <p>What the coax "sees" where it connects to the antenna.</p>
+      <p>For plain coax, the first number should be near 50, and the number after the j should be near 0. On a simple wire antenna, −j usually means the wire is a little short, and +j a little long.</p>
+      <p>Some antennas are meant to be far from 50 and use a transformer or a tuner.</p>
+    </>
+  ),
+  side: (
+    <>
+      <p>The same signal, seen from the side. The horizon is where the curve meets the left and right edges, and straight up is at the top.</p>
+      <p>Bulges close to the horizon reach far. Bulges near the top cover stations nearby.</p>
+    </>
+  ),
+};
 
 /** What a takeoff angle is good for. */
 function rateTakeoff(degrees: number): string {
@@ -319,6 +365,7 @@ export default function App() {
               </>
             )}
           </Menu>
+          <TipsButton />
           <Menu
             label="Settings"
             icon={(
@@ -337,6 +384,7 @@ export default function App() {
                 <label className="flex min-h-9 cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> Show the ground lines
                 </label>
+                <TipsCheckbox />
               </>
             )}
           </Menu>
@@ -426,11 +474,11 @@ export default function App() {
         {/* ---------- Middle: the answers, and the 3D view ---------- */}
         <main className="order-1 flex min-w-0 flex-col lg:order-2 lg:flex-1">
           <dl ref={figuresBox} aria-live="polite" aria-label="Results" className={`grid shrink-0 grid-cols-2 gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-3 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)] xl:px-6 xl:py-4 ${solving ? 'opacity-60' : ''}`}>
-            <Figure name="SWR" value={ratio ? (ratio > 99 ? 'Over 99' : ratio.toFixed(2)) : '—'} unit="to 1" note={ratio ? `${rateSwr(ratio)}${matchedBy ? ' with the match' : ' on 50 Ω coax'}` : undefined} />
-            <Figure name="Peak gain" value={peak ? peak.gain.toFixed(1) : '—'} unit="dBi" note={result && model.resistors.length > 0 ? `${result.resistorPct.toFixed(0)}% heats the resistor` : ground === 'real' ? `Over ${getGround(groundId).name.toLowerCase()}` : getGround(groundId).name} />
-            <Figure name={ground === 'free' ? 'Peak elevation' : 'Takeoff angle'} value={peak ? `${peak.elevation}°` : '—'} note={peak && ground !== 'free' ? rateTakeoff(peak.elevation) : undefined} />
-            <Figure name="Front-to-back" value={back === null ? '—' : back.toFixed(1)} unit="dB" note={back === null ? undefined : rateBack(back)} />
-            <Figure name="Feedpoint" value={result ? shortImpedance(result.impedance) : '—'} unit="Ω" note={matchedBy && lineZ ? `${shortImpedance(lineZ)} Ω after the ${matchedBy}` : solving ? 'Solving…' : undefined} />
+            <Figure name="SWR" value={ratio ? (ratio > 99 ? 'Over 99' : ratio.toFixed(2)) : '—'} unit="to 1" note={ratio ? `${rateSwr(ratio)}${matchedBy ? ' with the match' : ' on 50 Ω coax'}` : undefined} tip={TIPS.swr} />
+            <Figure name="Peak gain" value={peak ? peak.gain.toFixed(1) : '—'} unit="dBi" note={result && model.resistors.length > 0 ? `${result.resistorPct.toFixed(0)}% heats the resistor` : ground === 'real' ? `Over ${getGround(groundId).name.toLowerCase()}` : getGround(groundId).name} tip={TIPS.gain} />
+            <Figure name={ground === 'free' ? 'Peak elevation' : 'Takeoff angle'} value={peak ? `${peak.elevation}°` : '—'} note={peak && ground !== 'free' ? rateTakeoff(peak.elevation) : undefined} tip={TIPS.takeoff} />
+            <Figure name="Front-to-back" value={back === null ? '—' : back.toFixed(1)} unit="dB" note={back === null ? undefined : rateBack(back)} tip={TIPS.back} />
+            <Figure name="Feedpoint" value={result ? shortImpedance(result.impedance) : '—'} unit="Ω" note={matchedBy && lineZ ? `${shortImpedance(lineZ)} Ω after the ${matchedBy}` : solving ? 'Solving…' : undefined} tip={TIPS.feedpoint} />
           </dl>
           <div className="relative h-[55vh] min-h-72 lg:h-auto lg:min-h-0 lg:flex-1">
             <ErrorBoundary name="The 3D view" explain={(message, retry) => (/webgl/i.test(message) ? <No3D onRetry={retry} /> : null)}>
@@ -461,7 +509,18 @@ export default function App() {
             {tab === 'pattern' && result && peak && (
               <div className={`space-y-4 ${solving ? 'opacity-60' : ''}`}>
                 <section className="panel">
-                  <h2 className="heading">From above</h2>
+                  <h2 className="heading">
+                    <Tip
+                      text={(
+                        <>
+                          <p>Your signal as a bird would see it, looking straight down. The farther the curve reaches, the stronger the signal goes that way.</p>
+                          <p>{aimAdvice(model, result.pattern, peak)}</p>
+                        </>
+                      )}
+                    >
+                      From above
+                    </Tip>
+                  </h2>
                   <label className="my-1 flex items-center gap-2 text-mute">
                     <span className="w-16 shrink-0">Elevation</span>
                     <input type="range" min={0} max={90} step={ground === 'free' ? 2 : 1} value={azimuthElevation} onChange={e => setAzimuthCut(Number(e.target.value))} className="min-w-0 flex-1" />
@@ -470,7 +529,7 @@ export default function App() {
                   <PolarPlot pattern={result.pattern} peakGain={peak.gain} kind="azimuth" slice={azimuthElevation} overGround={ground !== 'free'} />
                 </section>
                 <section className="panel">
-                  <h2 className="heading">From the side</h2>
+                  <h2 className="heading"><Tip text={TIPS.side}>From the side</Tip></h2>
                   <label className="my-1 flex items-center gap-2 text-mute">
                     <span className="w-16 shrink-0">Azimuth</span>
                     <input type="range" min={0} max={360 - result.pattern.phiStep} step={result.pattern.phiStep} value={elevationPhi} onChange={e => setElevationCut(Number(e.target.value))} className="min-w-0 flex-1" />
