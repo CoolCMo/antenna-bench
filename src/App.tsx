@@ -12,7 +12,7 @@
 //   useMemo    remembers a calculated value until its inputs change.
 //   useEffect  runs something AFTER the screen is drawn, such as starting the solver.
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AntennaModel, Check, Impedance, PointResult, SweepPoint } from './types';
 import { checkModel, checkPowerBalance, describeMatching, designMatching, findPeak, frontToBack, gainAt, lineSide, swr, wireLength } from './model/analysis';
 import { BANDS } from './model/bands';
@@ -32,7 +32,7 @@ import { BandTable } from './components/BandTable';
 import { ChokeCalculator, CoaxCalculator, MatchCalculator, Row, Select, TunerCalculator } from './components/Calculators';
 import { Designs } from './components/Designs';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Figure, Fold, Menu, Tabs } from './components/Layout';
+import { Figure, Fold, Menu, StickyFigures, Tabs } from './components/Layout';
 import { No3D } from './components/No3D';
 import { Measurement } from './components/Measurement';
 import { NumberField } from './components/NumberField';
@@ -95,6 +95,7 @@ export default function App() {
 
   // ----- What is on screen -----
   const [tab, setTab] = useState<Tab>('pattern');
+  const figuresBox = useRef<HTMLDListElement>(null); // the big figures, so phones know when they're out of sight
   const { choice: themeChoice, theme, pickTheme } = useTheme();
   const [showPattern, setShowPattern] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
@@ -342,6 +343,16 @@ export default function App() {
         </div>
       </header>
 
+      <StickyFigures
+        watch={figuresBox}
+        dim={solving}
+        figures={[
+          ['SWR', ratio ? (ratio > 99 ? 'Over 99' : ratio.toFixed(2)) : '—'],
+          ['Gain', peak ? `${peak.gain.toFixed(1)} dBi` : '—'],
+          [ground === 'free' ? 'Peak' : 'Takeoff', peak ? `${peak.elevation}°` : '—'],
+        ]}
+      />
+
       {problem && <div role="alert" className="border-b border-bad bg-bad-back px-5 py-2 font-medium text-bad">{problem}</div>}
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
@@ -414,7 +425,7 @@ export default function App() {
 
         {/* ---------- Middle: the answers, and the 3D view ---------- */}
         <main className="order-1 flex min-w-0 flex-col lg:order-2 lg:flex-1">
-          <dl aria-live="polite" aria-label="Results" className={`grid shrink-0 grid-cols-2 gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-3 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)] xl:px-6 xl:py-4 ${solving ? 'opacity-60' : ''}`}>
+          <dl ref={figuresBox} aria-live="polite" aria-label="Results" className={`grid shrink-0 grid-cols-2 gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-3 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)] xl:px-6 xl:py-4 ${solving ? 'opacity-60' : ''}`}>
             <Figure name="SWR" value={ratio ? (ratio > 99 ? 'Over 99' : ratio.toFixed(2)) : '—'} unit="to 1" note={ratio ? `${rateSwr(ratio)}${matchedBy ? ' with the match' : ' on 50 Ω coax'}` : undefined} />
             <Figure name="Peak gain" value={peak ? peak.gain.toFixed(1) : '—'} unit="dBi" note={result && model.resistors.length > 0 ? `${result.resistorPct.toFixed(0)}% heats the resistor` : ground === 'real' ? `Over ${getGround(groundId).name.toLowerCase()}` : getGround(groundId).name} />
             <Figure name={ground === 'free' ? 'Peak elevation' : 'Takeoff angle'} value={peak ? `${peak.elevation}°` : '—'} note={peak && ground !== 'free' ? rateTakeoff(peak.elevation) : undefined} />

@@ -28,6 +28,9 @@ import type { Units } from '../model/units';
 
 type Point3 = [number, number, number];
 
+/** True on phones and tablets, where there is no mouse to hover with. */
+const TOUCH_ONLY = window.matchMedia('(hover: none)').matches;
+
 /**
  * Change from NEC's axes to three.js's axes.
  * NEC: X forward, Y sideways, Z up.   three.js: X right, Y up, Z toward you.
@@ -153,6 +156,22 @@ interface View {
   points: THREE.Vector3[]; // what must be in the picture
   radius: number; // size of a ball that holds everything we want to see
   lobeSize: number; // how big to draw the radiation pattern
+}
+
+/** On a phone, a thumb moving up or down must be able to scroll past the 3D view. */
+function TouchRules() {
+  const controls = useThree(state => state.controls) as { domElement?: HTMLElement } | null;
+  useEffect(() => {
+    const box = controls?.domElement;
+    if (!box) return;
+    // OrbitControls claims every touch for itself. Give up-and-down back to the page.
+    box.style.setProperty('touch-action', 'pan-y');
+    // Two fingers are always for the antenna, so stop the page from moving under them.
+    const onTouch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
+    box.addEventListener('touchstart', onTouch, { passive: false });
+    return () => box.removeEventListener('touchstart', onTouch);
+  }, [controls]);
+  return null;
 }
 
 function FitCamera({ view, fitKey }: { view: View; fitKey: string }) {
@@ -313,13 +332,13 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, units, theme, 
   return (
     <>
     <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[60%] rounded bg-page px-2 py-1 text-sm text-mute">
-      {gridOn && `Ground squares are ${square.name}. `}Drag to turn, scroll to zoom.
+      {gridOn && `Ground squares are ${square.name}. `}{TOUCH_ONLY ? 'Swipe sideways to turn, or use two fingers to tilt and zoom.' : 'Drag to turn, scroll to zoom.'}
     </p>
     <Canvas
       camera={{ fov: 40 }}
       dpr={[1, 2]} // sharp on high-resolution screens, capped at 2x to save work
       frameloop="demand" // redraw only when something changes, which saves battery
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'pan-y' }} // see TouchRules
     >
       <color attach="background" args={[color.back]} />
 
@@ -360,7 +379,8 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, units, theme, 
 
       {showPattern && pattern && <PatternMesh pattern={pattern} center={feedAt} size={view.lobeSize} color={color.pattern} />}
 
-      <OrbitControls makeDefault enableDamping />
+      <OrbitControls makeDefault enableDamping touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+      <TouchRules />
       <FitCamera view={view} fitKey={fitKey} />
     </Canvas>
     </>

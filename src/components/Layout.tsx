@@ -1,7 +1,7 @@
 // Layout.tsx - the small building blocks of the screen: tabs, fold-outs, menus and the
 // figures across the top. None of them knows anything about antennas.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 /** A row of tab buttons. <T extends string> lets it work with any set of tab names. */
 export function Tabs<T extends string>({ tabs, active, onPick }: { tabs: Record<T, string>; active: T; onPick: (tab: T) => void }) {
@@ -73,6 +73,36 @@ export function Menu({ label, icon, children }: { label: string; icon?: ReactNod
         {icon ? <span className="hidden xl:inline">{label}</span> : label}
       </button>
       {open && <div className="absolute right-0 top-full z-30 mt-2 w-64 space-y-3 rounded-lg border border-line bg-panel p-4 shadow-lg">{children(close)}</div>}
+    </div>
+  );
+}
+
+/**
+ * Phones only: a slim bar that keeps the main answers in sight. The page is tall there, so
+ * the figures at the top are long gone by the time you reach the sliders that change them.
+ * It shows up only while those figures (the `watch` element) are scrolled off the top.
+ */
+export function StickyFigures({ watch, dim, figures }: { watch: RefObject<HTMLElement | null>; dim: boolean; figures: [name: string, value: string][] }) {
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!watch.current) return;
+    // IntersectionObserver is the browser's way of telling us when something scrolls in or out of view.
+    const watcher = new IntersectionObserver(([entry]) => setGone(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0));
+    watcher.observe(watch.current);
+    return () => watcher.disconnect();
+  }, [watch]);
+
+  // "sticky" holds the bar at the top of the window. Its own height is zero, so nothing below
+  // it jumps when it appears. Screen readers already have the full figures, so they skip it.
+  return (
+    <div aria-hidden="true" className="sticky top-0 z-20 h-0 lg:hidden">
+      {gone && (
+        <div className="flex justify-between gap-3 border-b border-line bg-panel px-4 py-2 shadow-sm">
+          {figures.map(([name, value]) => (
+            <span key={name} className={`whitespace-nowrap ${dim ? 'opacity-60' : ''}`}><span className="text-sm text-mute">{name} </span><span className="font-semibold">{value}</span></span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
