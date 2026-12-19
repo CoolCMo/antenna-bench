@@ -59,7 +59,7 @@ ${row('SWR (50 Ω)', `${swr(lineZ).toFixed(2)}:1`)}
 ${row('Peak gain', `${peak.gain.toFixed(2)} dBi at ${peak.elevation}° elevation, ${peak.phi}° azimuth`)}
 ${row('Front-to-back', `${frontToBack(result.pattern, peak).toFixed(1)} dB`)}
 ${row('Lost as heat in the element', `${(100 - result.efficiencyPct - result.resistorPct).toFixed(1)}%`)}
-${result.resistorPct > 0 ? row('Absorbed by the terminating resistor', `${result.resistorPct.toFixed(0)}%`) : ''}
+${result.resistorPct > 0 ? row(matching.loop ? 'Lost in the capacitor and joints' : 'Absorbed by the terminating resistor', `${result.resistorPct.toFixed(0)}%`) : ''}
 </table>
 <h2>Wires</h2><p>End coordinates are in ${units === 'imperial' ? 'feet' : 'meters'} (${lengthUnit(units)}): X forward, Y sideways, Z up.</p>
 <table class="wires"><tr><th>#</th><th>Name</th><th>Length</th><th>X1</th><th>Y1</th><th>Z1</th><th>X2</th><th>Y2</th><th>Z2</th><th>Segments</th></tr>${wires}</table>

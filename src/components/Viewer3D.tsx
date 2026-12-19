@@ -311,7 +311,8 @@ export function Viewer3D({ model, pattern, showPattern, showGrid, units, theme, 
 
   // Real wire is about a millimeter thick and would be invisible, so draw it at a
   // thickness that suits the size of the view. The solver uses the true radius.
-  const thickness = view.radius * 0.007;
+  // Antennas with a lot of wires, such as a cobweb, get thinner ones so they don't run together.
+  const thickness = view.radius * (model.wires.length > 25 ? 0.0028 : 0.007);
 
   // Ground squares: pick the size that puts about 8 of them across half the view.
   // "reduce" walks the list and keeps whichever one is closest so far. Comparing

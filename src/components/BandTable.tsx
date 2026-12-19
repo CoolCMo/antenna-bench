@@ -11,9 +11,10 @@ interface BandTableProps {
   model: AntennaModel;
   toLine: (z: Impedance, mhz: number) => Impedance;
   blocked: string | null; // a reason the model cannot be solved
+  retuned: boolean; // a magnetic loop, whose capacitor is set again for each band
 }
 
-export function BandTable({ model, toLine, blocked }: BandTableProps) {
+export function BandTable({ model, toLine, blocked, retuned }: BandTableProps) {
   const [answers, setAnswers] = useState<{ model: AntennaModel; results: PointResult[]; done: boolean; error?: string } | null>(null);
 
   // A "ref" holds a value that survives redraws but does not cause one when it changes.
@@ -85,7 +86,7 @@ export function BandTable({ model, toLine, blocked }: BandTableProps) {
       )}
       {current && !current.done && <p className="text-mute">Solving {current.results.length + 1} of {bands.length}…</p>}
       {current?.error && <p role="alert" className="text-bad">{current.error}</p>}
-      {current?.done && <p className="text-mute">SWR is at the coax with no tuner. 2:1 or less is ready to go. Up to about 5:1 is within reach of most tuners.</p>}
+      {current?.done && <p className="text-mute">{retuned ? 'These assume you set the capacitor again for each band, so watch the gain column. It shows what the loop loses on the lower bands.' : 'SWR is at the coax with no tuner. 2:1 or less is ready to go. Up to about 5:1 is within reach of most tuners.'}</p>}
     </section>
   );
 }

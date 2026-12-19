@@ -52,6 +52,22 @@ const HEX = { halfDriven: 0.2541, reflector: 0.4991, gap: 0.02 };
  */
 const FAN_TRIM = [0, 1.72, 2.2];
 
+/**
+ * A cobweb's dipoles, as a share of a wavelength. Row 1 is for one band alone, row 2 for two
+ * bands, and so on, longest wire first. The wires pull on one another, so each row was tuned
+ * with this program's own NEC-2 engine until every band came out level, starting from 20 m.
+ */
+const COBWEB = [
+  [0.5097],
+  [0.5089, 0.5094],
+  [0.5085, 0.5087, 0.5072],
+  [0.5082, 0.5084, 0.5065, 0.5026],
+  [0.5082, 0.5081, 0.5054, 0.5018, 0.4992],
+];
+const COBWEB_GAP = 0.12; // space between the two tips, as a share of the square's side
+const COBWEB_BOX = 0.18; // how far the feed box sits in front of the center, as a share of half the biggest wire
+const COBWEB_STRIP = { half: 0.0012, step: 0.0014, fine: 0.0024 }; // the terminal strip in the box, in wavelengths of the lowest band
+
 /** Bands a fan dipole can add. Number 0 in the list means "none". */
 const FAN_BANDS = BANDS.filter(b => b.mhz > 3 && b.mhz < 60);
 const FAN_CHOICES = ['None', ...FAN_BANDS.map(b => b.name)];
@@ -145,10 +161,79 @@ export const MORE_TEMPLATES: Template[] = [
         }
         list.add(`${d.name} leg L`, [0, -gap, z], [0, -reach, z]);
         list.add(`${d.name} leg R`, [0, gap, z], [0, reach, z]);
-        facts.push({ label: `${d.name} dipole, tip to tip`, meters: reach * 2 });
+        // A lower wire drops to its own level before it heads outward, so the piece to cut is
+        // longer than the distance it covers.
+        facts.push({ label: `${d.name} dipole, each side to cut`, meters: reach + i * p.spread });
       });
       notes.push({ level: 'ok', text: 'To see the other bands, open the SWR tab and use "Check bands". The dipoles affect one another, so trim the longest first and the shortest last.' });
       return { wires: list.wires, feed: feedCenter(list.wires[feedTag - 1]), facts, notes, cutForMHz: highest, alsoAt: dipoles.slice(1).map(d => d.mhz) };
+    },
+  },
+  {
+    id: 'cobweb',
+    name: 'Cobweb (1 to 5 Bands)',
+    group: 'Horizontal wires',
+    description: 'Half-wave dipoles bent into squares, one inside another. It works on up to five bands, all the way around, in about a quarter of the width.',
+    segments: 23,
+    match: p => ({ transformer: [0.25, 1][p.ratio] }),
+    params: [
+      heightParam(9),
+      scaleParam('length', 'Length scale'),
+      choice('bands', 'Bands', ['Just this one', 'This one and the next', '3 bands', '4 bands', '5 bands'], 4),
+      choice('ratio', 'Transformer', ['1:4', 'None']),
+    ],
+    build: (p, ctx) => {
+      const notes: Check[] = [];
+      const facts: Fact[] = [];
+      const above = BANDS.filter(b => b.mhz > ctx.frequencyMHz * 1.1 && b.mhz < 60).slice(0, p.bands);
+      if (above.length < p.bands) notes.push({ level: 'ok', text: above.length === 0 ? 'There are no higher bands to add from here, so this is a cobweb for one band.' : `Only ${above.length} higher band${above.length > 1 ? 's' : ''} could be added from here.` });
+      const bands = [ctx.frequencyMHz, ...above.map(b => b.mhz)];
+      const names = ['Biggest', ...above.map(b => b.name)];
+      const highest = bands[bands.length - 1];
+      // Cut the segments to suit the highest band, so every band is modeled equally well.
+      const list = new WireList({ ...ctx, frequencyMHz: highest });
+      const shares = COBWEB[bands.length - 1];
+
+      // All the wires meet in a box in front of the center. Inside it is a strip with a row
+      // of screws down each side, a pair for each band, which is how builders do it. (Joining
+      // every wire at a single point looks simpler, but NEC-2 gets that wrong.)
+      const wl = wavelengthMeters(ctx.frequencyMHz);
+      const g = Math.max(COBWEB_STRIP.half * wl, ctx.necRadius * 4); // half the width of the strip
+      const step = Math.max(COBWEB_STRIP.step * wl, ctx.necRadius * 3); // from one pair of screws to the next
+      const fine = Math.max(COBWEB_STRIP.fine * wl, ctx.necRadius * 3); // how much of each wire gets short segments
+      const halves = bands.map((mhz, i) => (halfWaveElement(shares[i], { ...ctx, frequencyMHz: mhz }) * p.length) / 2);
+      const box = COBWEB_BOX * halves[0]; // each half covers about two sides
+
+      const feed = list.add('Feedpoint', [box, -g, p.height], [box, g, p.height], { segments: 1 });
+      halves.forEach((half, i) => {
+        const x = box - step * i;
+        // From its screw, each half slants out to a front corner, runs to the back, and turns
+        // in toward the middle. Find the square that uses up exactly this much wire.
+        const lead = (side: number) => Math.hypot(side / 2 - x, side / 2 - g);
+        let [small, large] = [0, half];
+        for (let n = 0; n < 40; n++) {
+          const middle = (small + large) / 2;
+          if (lead(middle) + middle + (middle / 2) * (1 - COBWEB_GAP) > half) large = middle;
+          else small = middle;
+        }
+        const s = (small + large) / 2;
+        const share = Math.min(0.5, (fine * 4) / lead(s)); // where the short segments stop
+        for (const [name, d] of [['L', 1], ['R', -1]] as [string, number][]) {
+          const screw: [number, number, number] = [x, d * g, p.height];
+          const corner: [number, number, number] = [s / 2, (d * s) / 2, p.height];
+          const near: [number, number, number] = [x + (corner[0] - x) * share, d * g + (corner[1] - d * g) * share, p.height];
+          const back: [number, number, number] = [-s / 2, (d * s) / 2, p.height];
+          if (i > 0) list.add(`Strip ${i} ${name}`, [x + step, d * g, p.height], screw, { segments: 1 });
+          list.add(`${names[i]} lead ${name}, near the box`, screw, near, { segments: lead(s) * share > ctx.necRadius * 10 ? 4 : 1 });
+          list.add(`${names[i]} lead ${name}`, near, corner);
+          list.add(`${names[i]} side ${name}`, corner, back);
+          list.add(`${names[i]} tip ${name}`, back, [-s / 2, (d * s * COBWEB_GAP) / 2, p.height]);
+        }
+        facts.push({ label: `${names[i]} wire, each half`, meters: half }, { label: `${names[i]} square, each side`, meters: s });
+      });
+      facts.push({ label: 'Box, in front of the center', meters: box });
+      notes.push({ level: 'ok', text: 'To see the other bands, open the SWR tab and use "Check bands". Bending a dipole into a square drops its resistance to around 12 ohms, which is why it needs a 1:4 transformer.' });
+      return { wires: list.wires, feed: feedCenter(feed), facts, notes, cutForMHz: highest, alsoAt: bands.slice(1) };
     },
   },
   {
@@ -196,6 +281,50 @@ export const MORE_TEMPLATES: Template[] = [
           { label: 'Space between the sides', meters: space },
         ],
         notes: [{ level: 'ok', text: 'Lengths run from the middle of one pipe or wire to the middle of the next. Use a choke at the feedpoint: the coax and a metal mast both change the pattern, and the model leaves them out.' }],
+      };
+    },
+  },
+  {
+    id: 'magloop',
+    name: 'Small Magnetic Loop',
+    group: 'Loops',
+    description: 'A loop of pipe far smaller than a wavelength, tuned by a capacitor. It fits on a balcony, but it covers only a sliver of a band at a time.',
+    match: () => ({ transformer: 1, tunedLoop: true }),
+    params: [
+      { ...baseParam, label: 'Bottom height', start: 1.5 },
+      { key: 'around', label: 'Distance around (% of λ)', kind: 'percent', min: 8, max: 25, step: 0.5, start: 15 },
+      { key: 'extra', label: 'Loss in the capacitor and joints', kind: 'ohms', min: 0, max: 1, step: 0.01, start: 0.03 },
+    ],
+    build: (p, ctx) => {
+      const list = new WireList(ctx);
+      const around = (p.around / 100) * wavelengthMeters(ctx.frequencyMHz);
+      const side = around / 8;
+      const apothem = side / 2 / Math.tan(Math.PI / 8); // from the center to the middle of a side
+      const corner = apothem / Math.cos(Math.PI / 8);
+      const center = p.base + apothem;
+      // Three pieces to a side, unless the pipe is too fat for pieces that short.
+      const segments = side / 3 >= ctx.necRadius * 2.5 ? 3 : 1;
+      const point = (n: number): [number, number, number] => {
+        const angle = ((n + 0.5) * Math.PI) / 4; // radians. Half a step over, so one side lies flat on top.
+        return [0, corner * Math.sin(angle), center + corner * Math.cos(angle)];
+      };
+      // Side 0 is the one across the top, with the capacitor in the middle of it.
+      const top = list.add('Top, with the capacitor', point(-1), point(0), { segments });
+      for (let n = 1; n < 8; n++) list.add(`Side ${n}`, point(n - 1), point(n), { segments });
+      // Feeding the loop where the capacitor goes gives the same currents as a real coupling
+      // loop does. The capacitor and the coupling loop are then worked out from the result.
+      const feed = feedCenter(top);
+      const notes: Check[] = [
+        { level: 'ok', text: 'The feedpoint marks the capacitor. The coax goes to a separate small loop, about a fifth as wide, at the opposite side.' },
+        { level: 'warn', text: 'The SWR chart is for one setting of the capacitor. A real one has to be retuned each time you move more than a few kilohertz. The capacitor sees thousands of volts, so keep hands away from it.' },
+      ];
+      if (ctx.metalRadius < 0.004) notes.push({ level: 'warn', text: 'Thin wire wastes most of the power in a loop this small. Under "Wire or pipe", pick copper pipe and watch the heat drop.' });
+      return {
+        wires: list.wires,
+        feed,
+        resistors: p.extra > 0 ? [{ ...feed, ohms: p.extra }] : [],
+        facts: [{ label: 'Distance around', meters: around }, { label: 'Distance across', meters: apothem * 2 }, { label: 'Top height', meters: p.base + apothem * 2 }],
+        notes,
       };
     },
   },

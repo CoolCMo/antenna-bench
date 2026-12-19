@@ -109,12 +109,12 @@ export function trimmedByDefault(param: Param): boolean {
 }
 
 /**
- * Turn a place in the search (0 to 1) into a setting. Degrees and percents stay whole
- * numbers. Scales and lengths may land between the slider's steps, to a thousandth.
+ * Turn a place in the search (0 to 1) into a setting. Degrees, percents and ohms that move
+ * in whole steps stay whole numbers. Scales and lengths may land between the slider's steps, to a thousandth.
  */
 export function fromShare(param: Param, share: number): number {
   const raw = param.min + share * (param.max - param.min);
-  const whole = param.kind === 'degrees' || param.kind === 'percent' || param.kind === 'ohms';
+  const whole = param.step >= 1 && (param.kind === 'degrees' || param.kind === 'percent' || param.kind === 'ohms');
   return Number(raw.toFixed(whole ? 0 : 3));
 }
 

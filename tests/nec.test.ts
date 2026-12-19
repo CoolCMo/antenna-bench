@@ -118,6 +118,54 @@ describe('templates', () => {
     expect(frontToBack(result.pattern, findPeak(result.pattern))).toBeGreaterThan(25);
   });
 
+  it('the cobweb matches on all five of its bands, as builders find', () => {
+    // Builders report about 12.5 ohms, which is why it gets a 1:4 transformer.
+    const alone = solve(build('cobweb', 14.15, 'real', { bands: 0 }));
+    expect(alone.impedance.R).toBeGreaterThan(11);
+    expect(alone.impedance.R).toBeLessThan(14);
+    const model = build('cobweb', 14.15, 'real');
+    for (const mhz of [14.15, 18.118, 21.225, 24.94, 28.4]) {
+      const z = solve(atFrequency(model, mhz)).impedance;
+      expect(swr({ R: z.R * 4, X: z.X * 4 })).toBeLessThan(1.9);
+    }
+    // NEC-2's own honesty test, on every band.
+    const free = build('cobweb', 14.15, 'free');
+    for (const mhz of [14.15, 18.118, 21.225, 24.94, 28.4]) {
+      const r = solve(atFrequency(free, mhz));
+      expect(Math.abs(10 * Math.log10(r.radiatedPct / r.efficiencyPct))).toBeLessThan(0.5);
+    }
+  });
+
+  it('a small loop radiates and wastes power the way the textbook formulas say', () => {
+    // Radiation resistance of a small loop: 31171 * (area / wavelength squared) squared.
+    // Loss: the resistance of a thin skin of copper, all the way around the pipe.
+    const wl = wavelengthMeters(14.15);
+    const pipe = getConductor('cup3_4');
+    const result = solve(build('magloop', 14.15, 'free', { around: 10, extra: 0 }, pipe));
+    const side = (0.1 * wl) / 8;
+    const area = 2 * (1 + Math.SQRT2) * side * side; // an octagon
+    const radiation = 31171 * (area / wl ** 2) ** 2;
+    const loss = ((0.1 * wl) / (2 * Math.PI * pipe.radius)) * Math.sqrt((Math.PI * 14.15e6 * 4e-7 * Math.PI) / 5.8e7);
+    expect(result.impedance.R / (radiation + loss)).toBeGreaterThan(0.95);
+    expect(result.impedance.R / (radiation + loss)).toBeLessThan(1.25);
+    expect(result.efficiencyPct / ((100 * radiation) / (radiation + loss))).toBeGreaterThan(0.85);
+    expect(result.efficiencyPct / ((100 * radiation) / (radiation + loss))).toBeLessThan(1.2);
+    // The capacitor and coupling loop bring it to 50 ohms, and a small move in frequency spoils it.
+    const parts = designMatching(result.impedance, 14.15, { transformer: 1, tunedLoop: true });
+    expect(swr(lineSide(result.impedance, 14.15, parts))).toBeCloseTo(1, 3);
+    expect(swr(lineSide(result.impedance, 14.2, parts))).toBeGreaterThan(3);
+  });
+
+  it('lists fan dipole wires by the length to cut', () => {
+    const t = getTemplate('fan');
+    const d = buildDesign(t, startingParams(t), { frequencyMHz: 14.15, ground: 'real', conductor: getConductor('cu14'), segmentsPerHalfWave: 15 });
+    for (const [name, n] of [['Longest', 0], ['10 m', 1]] as const) {
+      const wire = d.model.wires.filter(w => (w.label === `${name} leg R`) || (n > 0 && w.label === `Jumper ${n} R`)).reduce((sum, w) => sum + Math.hypot(w.x2 - w.x1, w.y2 - w.y1, w.z2 - w.z1), 0);
+      const gap = d.model.wires.find(w => w.label === 'Feedpoint')!.y2;
+      expect(d.facts.find(f => f.label === `${name} dipole, each side to cut`)!.meters).toBeCloseTo(wire + gap, 5);
+    }
+  });
+
   it('catches wires that go underground', () => {
     expect(checkModel(build('dipole', 14.15, 'real', { height: 2, apex: 60 }))[0].level).toBe('error');
   });

@@ -75,6 +75,7 @@ export interface Matching {
    *  "pick whichever of these gives the lowest SWR". */
   transformer: number | number[];
   baseCoil?: boolean; // use a tapped coil at the base instead, as 5/8-wave verticals do
+  tunedLoop?: boolean; // use a capacitor and a small coupling loop, as magnetic loops do
 }
 
 /** A tapped coil, with the values worked out for one antenna. */
@@ -89,17 +90,30 @@ export function designBaseCoil(z: Impedance, frequencyMHz: number, z0 = 50): Bas
   return { henries: -z.X / (2 * Math.PI * frequencyMHz * 1e6), ratio: z.R / z0 };
 }
 
+/** A magnetic loop's capacitor, and how hard its small coupling loop works. */
+export interface LoopTuning {
+  farads: number; // cancels the loop's reactance
+  ratio: number; // the coupling loop acts as a transformer: loop resistance over coax impedance
+}
+
+/** Tune a loop. It only works while the loop is small enough to act like a coil (positive X). */
+export function designLoopTuning(z: Impedance, frequencyMHz: number, z0 = 50): LoopTuning | null {
+  if (z.X <= 0 || z.R <= 0) return null;
+  return { farads: 1 / (2 * Math.PI * frequencyMHz * 1e6 * z.X), ratio: z.R / z0 };
+}
+
 /** The matching parts, once they have been chosen for one antenna at one frequency. */
 export interface MatchingParts {
   transformer: number;
   coil: BaseCoil | null;
+  loop?: LoopTuning | null;
 }
 
 export function designMatching(z: Impedance, frequencyMHz: number, matching: Matching): MatchingParts {
   const choices = [matching.transformer].flat(); // a single number becomes a list of one
   const swrWith = (n: number) => swr({ R: z.R / n, X: z.X / n });
   const transformer = choices.reduce((best, n) => (swrWith(n) < swrWith(best) ? n : best));
-  return { transformer, coil: matching.baseCoil ? designBaseCoil(z, frequencyMHz) : null };
+  return { transformer, coil: matching.baseCoil ? designBaseCoil(z, frequencyMHz) : null, loop: matching.tunedLoop ? designLoopTuning(z, frequencyMHz) : null };
 }
 
 /** Impedance seen by the coax. The transformer or coil is treated as perfect. */
@@ -108,12 +122,19 @@ export function lineSide(z: Impedance, frequencyMHz: number, parts: MatchingPart
     const coilX = 2 * Math.PI * frequencyMHz * 1e6 * parts.coil.henries;
     return { R: z.R / parts.coil.ratio, X: (z.X + coilX) / parts.coil.ratio };
   }
+  if (parts.loop) {
+    const capacitorX = -1 / (2 * Math.PI * frequencyMHz * 1e6 * parts.loop.farads);
+    return { R: z.R / parts.loop.ratio, X: (z.X + capacitorX) / parts.loop.ratio };
+  }
   return { R: z.R / parts.transformer, X: z.X / parts.transformer };
 }
 
 /** The matching parts in words, or null if the coax connects straight to the antenna. */
 export function describeMatching(parts: MatchingParts): string | null {
   if (parts.coil) return `${(parts.coil.henries * 1e6).toPrecision(3)} µH tapped coil`;
+  if (parts.loop) return `${Number((parts.loop.farads * 1e12).toPrecision(3))} pF capacitor and a coupling loop`;
+  // Under 1 means it steps up instead of down, which is written the other way around.
+  if (parts.transformer < 1) return `1:${Number((1 / parts.transformer).toFixed(1))} transformer`;
   return parts.transformer > 1 ? `${parts.transformer}:1 transformer` : null;
 }
 

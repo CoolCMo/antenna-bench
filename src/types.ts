@@ -41,6 +41,7 @@ export interface Resistor {
   tag: number;
   segment: number;
   ohms: number;
+  henries?: number; // give this too, and it's a coil. The ohms are then the coil's own loss.
 }
 
 /**

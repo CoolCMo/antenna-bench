@@ -126,7 +126,8 @@ function rateBack(dB: number): string {
 /** Impedance for the strip at the top, where space is short. Large ones drop the decimals. */
 function shortImpedance(z: Impedance): string {
   const digits = Math.max(Math.abs(z.R), Math.abs(z.X)) >= 100 ? 0 : 1;
-  return `${z.R.toFixed(digits)} ${z.X >= 0 ? '+' : '−'} j${Math.abs(z.X).toFixed(digits)}`;
+  const R = z.R < 1 ? z.R.toFixed(2) : z.R.toFixed(digits); // a small loop has a fraction of an ohm
+  return `${R} ${z.X >= 0 ? '+' : '−'} j${Math.abs(z.X).toFixed(digits)}`;
 }
 
 export default function App() {
@@ -262,7 +263,10 @@ export default function App() {
   // at the design frequency and then stay the same when other frequencies are checked.
   const matching = designMatching(result?.impedance ?? { R: 50, X: 0 }, frequencyMHz, template.match?.(params) ?? { transformer: 1 });
   const matchedBy = describeMatching(matching);
-  const toLine = (z: Impedance, mhz: number) => lineSide(z, mhz, matching);
+  // The exception is a magnetic loop. Nobody moves one to another band without retuning it.
+  const retunes = (mhz: number) => !!matching.loop && Math.abs(mhz / frequencyMHz - 1) > 0.05;
+  const toLine = (z: Impedance, mhz: number) => lineSide(z, mhz, retunes(mhz) ? designMatching(z, mhz, { transformer: 1, tunedLoop: true }) : matching);
+  const resistorName = matching.loop ? 'capacitor and joints' : 'resistor';
   const lineZ = result ? toLine(result.impedance, frequencyMHz) : null;
   const balance = isCurrent && solved ? checkPowerBalance(model, solved.result) : null;
   // Plots follow the strongest direction until you move their sliders.
@@ -475,7 +479,7 @@ export default function App() {
         <main className="order-1 flex min-w-0 flex-col lg:order-2 lg:flex-1">
           <dl ref={figuresBox} aria-live="polite" aria-label="Results" className={`grid shrink-0 grid-cols-2 gap-x-5 gap-y-2 border-b border-line bg-panel px-4 py-3 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)] xl:px-6 xl:py-4 ${solving ? 'opacity-60' : ''}`}>
             <Figure name="SWR" value={ratio ? (ratio > 99 ? 'Over 99' : ratio.toFixed(2)) : '—'} unit="to 1" note={ratio ? `${rateSwr(ratio)}${matchedBy ? ' with the match' : ' on 50 Ω coax'}` : undefined} tip={TIPS.swr} />
-            <Figure name="Peak gain" value={peak ? peak.gain.toFixed(1) : '—'} unit="dBi" note={result && model.resistors.length > 0 ? `${result.resistorPct.toFixed(0)}% heats the resistor` : ground === 'real' ? `Over ${getGround(groundId).name.toLowerCase()}` : getGround(groundId).name} tip={TIPS.gain} />
+            <Figure name="Peak gain" value={peak ? peak.gain.toFixed(1) : '—'} unit="dBi" note={result && model.resistors.length > 0 ? `${result.resistorPct.toFixed(0)}% heats the ${resistorName}` : ground === 'real' ? `Over ${getGround(groundId).name.toLowerCase()}` : getGround(groundId).name} tip={TIPS.gain} />
             <Figure name={ground === 'free' ? 'Peak elevation' : 'Takeoff angle'} value={peak ? `${peak.elevation}°` : '—'} note={peak && ground !== 'free' ? rateTakeoff(peak.elevation) : undefined} tip={TIPS.takeoff} />
             <Figure name="Front-to-back" value={back === null ? '—' : back.toFixed(1)} unit="dB" note={back === null ? undefined : rateBack(back)} tip={TIPS.back} />
             <Figure name="Feedpoint" value={result ? shortImpedance(result.impedance) : '—'} unit="Ω" note={matchedBy && lineZ ? `${shortImpedance(lineZ)} Ω after the ${matchedBy}` : solving ? 'Solving…' : undefined} tip={TIPS.feedpoint} />
@@ -577,7 +581,7 @@ export default function App() {
                     setSweepWanted({ model, range: `${low} ${high} ${sweepSteps}` });
                   }}
                 />
-                <BandTable model={model} toLine={toLine} blocked={blocked} />
+                <BandTable retuned={!!matching.loop} model={model} toLine={toLine} blocked={blocked} />
               </>
             )}
 
@@ -614,7 +618,7 @@ export default function App() {
                   <section className="space-y-1.5 border-t border-line pt-4">
                     <h2 className="heading">Where the power goes</h2>
                     <Row label="Heat in the wire or pipe">{(100 - result.efficiencyPct - result.resistorPct).toFixed(1)}%</Row>
-                    {model.resistors.length > 0 && <Row label="Heat in the resistor">{result.resistorPct.toFixed(1)}%</Row>}
+                    {model.resistors.length > 0 && <Row label={`Heat in the ${resistorName}`}>{result.resistorPct.toFixed(1)}%</Row>}
                     {ground === 'real' && <Row label="Lost in the ground">{Math.max(0, result.efficiencyPct - result.radiatedPct).toFixed(1)}%</Row>}
                     <Row label="Radiated">{(ground === 'real' ? result.radiatedPct : result.efficiencyPct).toFixed(1)}%</Row>
                   </section>

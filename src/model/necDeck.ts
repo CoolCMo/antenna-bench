@@ -42,7 +42,10 @@ function loadingCards(model: AntennaModel, frequencyMHz: number): string[] {
       ? `LD 5 0 0 0 ${number(loading.conductivity)}` // type 5: conductivity
       : `LD 2 0 0 0 ${number(loading.ohms)} ${number(loading.henries)} 0`, // type 2: per meter
   ];
-  for (const r of model.resistors) cards.push(`LD 4 ${r.tag} ${r.segment} ${r.segment} ${r.ohms} 0`); // type 4: a part
+  for (const r of model.resistors) {
+    // Type 4: a part that's the same at every frequency. Type 0: a resistor and a coil in a row.
+    cards.push(r.henries ? `LD 0 ${r.tag} ${r.segment} ${r.segment} ${r.ohms} ${number(r.henries)} 0` : `LD 4 ${r.tag} ${r.segment} ${r.segment} ${r.ohms} 0`);
+  }
   return cards;
 }
 
