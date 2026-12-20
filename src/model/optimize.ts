@@ -7,8 +7,13 @@
 // improve and shrinking it when they do not, and it walks downhill to a low spot. More
 // settings just mean more corners: one more than the number of settings.
 //
-// It finds A low spot, not always THE lowest one. So we run it twice: the second time
-// starts from the best answer, with a fresh small triangle.
+// It finds A low spot, not always THE lowest one. So once it settles, it starts again from
+// the best answer with a fresh, smaller triangle, and keeps doing that while it still finds
+// something better and has tries left.
+//
+// Each setting gets its own size of first step. A dipole's length is about thirty times
+// touchier than its apex angle: one step of the same size along both moved the SWR from
+// 1.4 to 4.7, and the triangle shrank around its starting point and gave up.
 //
 // This file knows nothing about antennas until scoreResult() at the bottom.
 
@@ -18,7 +23,7 @@ import type { Impedance, PointResult } from '../types';
 
 export interface SearchOptions {
   maxTries: number;
-  firstStep: number; // size of the first triangle, as a share of each setting's range
+  firstStep: number[]; // size of the first triangle along each setting, as a share of its range
   isCancelled?: () => boolean;
 }
 
@@ -38,12 +43,15 @@ export async function minimize(score: (x: number[]) => Promise<number>, start: n
   const stop = () => tries >= options.maxTries || options.isCancelled?.() === true;
 
   let best = await visit(start);
-  for (const step of [options.firstStep, options.firstStep / 4]) {
+  // Each round's triangle is a quarter the size of the last, but never vanishingly small.
+  for (let round = 0, shrink = 1, last = Infinity; round < 6 && !stop() && best.score < last - 1e-4; round++, shrink = Math.max(shrink / 4, 1 / 64)) {
+    last = best.score;
+    const step = options.firstStep.map(s => s * shrink);
     // The starting corners: where we are, plus one step along each setting in turn.
     const corners: Corner[] = [best];
     for (let i = 0; i < start.length && !stop(); i++) {
       const x = [...best.x];
-      x[i] += x[i] + step <= 1 ? step : -step; // step the other way if there is no room
+      x[i] += x[i] + step[i] <= 1 ? step[i] : -step[i]; // step the other way if there is no room
       corners.push(await visit(x));
     }
     if (corners.length <= start.length) break; // ran out of tries
@@ -118,6 +126,15 @@ export function fromShare(param: Param, share: number): number {
   return Number(raw.toFixed(whole ? 0 : 3));
 }
 
+/**
+ * The size of the tuner's first step along a setting, as a share of its range. Scales are
+ * trimmed with wire cutters: 0.03 of their range is 1.8 percent of the wire, plenty to
+ * move a match a long way. Heights, angles and the like need bigger steps to matter.
+ */
+export function firstStep(param: Param): number {
+  return param.kind === 'scale' ? 0.03 : 0.2;
+}
+
 export function toShare(param: Param, value: number): number {
   return (value - param.min) / (param.max - param.min);
 }
@@ -125,9 +142,18 @@ export function toShare(param: Param, value: number): number {
 /** How far over 2:1 the SWR is, made steep so that the search avoids it. */
 const tooMuchSwr = (ratio: number) => Math.max(0, Math.min(ratio, 50) - 2) * 3;
 
-/** A match, as a score. Smaller is better. The logarithm tames enormous SWR figures. */
-export function scoreMatch(lineZs: Impedance[]): number {
-  return Math.log(Math.max(...lineZs.map(z => swr(z))));
+/**
+ * A match, as a score. Smaller is better. The logarithm tames enormous SWR figures.
+ *
+ * "canTrim" means a length is free to change, so any reactance (the X in R + jX) can be cut
+ * away later. Then the resistance R also counts on its own, as the SWR it would give with
+ * no reactance at all. Without that, a step that brings R closer to 50 ohms looks no
+ * better, because it also leaves the length slightly off, and the search never takes it.
+ * Both parts are smallest together at a perfect match, so the answer is the same.
+ */
+export function scoreMatch(lineZs: Impedance[], canTrim = false): number {
+  const worst = Math.log(Math.max(...lineZs.map(z => swr(z))));
+  return canTrim ? worst + Math.log(Math.max(...lineZs.map(z => swr({ R: z.R, X: 0 })))) : worst;
 }
 
 /** A pattern, as a score. startGain is what the antenna had before tuning. */

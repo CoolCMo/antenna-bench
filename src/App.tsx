@@ -38,7 +38,7 @@ import { Figure, Fold, Menu, StickyFigures, Tabs } from './components/Layout';
 import { FlatView } from './components/FlatView';
 import { No3D } from './components/No3D';
 import { Measurement } from './components/Measurement';
-import { NumberField } from './components/NumberField';
+import { NumberBox, NumberField } from './components/NumberField';
 import { ParamControl } from './components/ParamControl';
 import { PolarPlot } from './components/PolarPlot';
 import { SweepCharts, SwrChart } from './components/SweepCharts';
@@ -528,20 +528,21 @@ export default function App() {
                       From above
                     </Tip>
                   </h2>
-                  <label className="my-1 flex items-center gap-2 text-mute">
-                    <span className="w-16 shrink-0">Elevation</span>
-                    <input type="range" min={0} max={90} step={ground === 'free' ? 2 : 1} value={azimuthElevation} onChange={e => setAzimuthCut(Number(e.target.value))} className="min-w-0 flex-1" />
-                    <span className="w-9 text-right font-medium text-ink">{azimuthElevation}°</span>
-                  </label>
+                  <div className="my-1 flex items-center gap-2 text-mute">
+                    <label htmlFor="cut-elevation" className="w-16 shrink-0">Elevation</label>
+                    <input id="cut-elevation" type="range" min={0} max={90} step={ground === 'free' ? 2 : 1} value={azimuthElevation} onChange={e => setAzimuthCut(Number(e.target.value))} className="min-w-0 flex-1" />
+                    <NumberBox label="Elevation, typed" value={azimuthElevation} min={0} max={90} digits={0} unit="°" snap={ground === 'free' ? 2 : 1} onChange={setAzimuthCut} />
+                  </div>
                   <PolarPlot pattern={result.pattern} peakGain={peak.gain} kind="azimuth" slice={azimuthElevation} overGround={ground !== 'free'} />
                 </section>
                 <section className="panel">
                   <h2 className="heading"><Tip text={TIPS.side}>From the side</Tip></h2>
-                  <label className="my-1 flex items-center gap-2 text-mute">
-                    <span className="w-16 shrink-0">Azimuth</span>
-                    <input type="range" min={0} max={360 - result.pattern.phiStep} step={result.pattern.phiStep} value={elevationPhi} onChange={e => setElevationCut(Number(e.target.value))} className="min-w-0 flex-1" />
-                    <span className="w-9 text-right font-medium text-ink">{elevationPhi}°</span>
-                  </label>
+                  <div className="my-1 flex items-center gap-2 text-mute">
+                    <label htmlFor="cut-azimuth" className="w-16 shrink-0">Azimuth</label>
+                    <input id="cut-azimuth" type="range" min={0} max={360 - result.pattern.phiStep} step={result.pattern.phiStep} value={elevationPhi} onChange={e => setElevationCut(Number(e.target.value))} className="min-w-0 flex-1" />
+                    {/* The pattern is solved every few degrees, so a typed heading snaps to the nearest one. 360 is the same as 0. */}
+                    <NumberBox label="Azimuth, typed" value={elevationPhi} min={0} max={360} digits={0} unit="°" snap={result.pattern.phiStep} onChange={n => setElevationCut(n % 360)} />
+                  </div>
                   <PolarPlot pattern={result.pattern} peakGain={peak.gain} kind="elevation" slice={elevationPhi} overGround={ground !== 'free'} />
                 </section>
                 <div className="flex items-center justify-between gap-2">

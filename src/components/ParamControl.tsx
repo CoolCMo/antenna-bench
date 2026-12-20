@@ -1,10 +1,10 @@
 // ParamControl.tsx - one control for one antenna setting. The recipe in templates.ts says
 // what kind of setting it is, and this file picks the matching kind of control.
 
-import { describeParam, type Param } from '../model/recipe';
+import type { Param } from '../model/recipe';
 import { lengthUnit, metersTo, toMeters, type Units } from '../model/units';
 import { Select } from './Calculators';
-import { NumberField } from './NumberField';
+import { NumberBox, NumberField } from './NumberField';
 
 interface ParamControlProps {
   param: Param;
@@ -40,13 +40,29 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
   const min = isLength ? Number((Math.ceil(scale(param.min) / step - 1e-6) * step).toFixed(3)) : param.min;
   const max = isLength ? Number((Math.floor(scale(param.max) / step + 1e-6) * step).toFixed(3)) : param.max;
 
+  // What goes after the typing box, and how many decimals it shows.
+  const unit = { length: lengthUnit(units), degrees: '°', percent: '%', scale: '×', waves: 'λ', ohms: 'Ω' }[param.kind as string] ?? '';
+  const digits = param.kind === 'scale' ? 3 : param.kind === 'waves' ? 2 : isLength ? (units === 'imperial' ? 1 : 2) : 0;
+  const id = `slider-${param.key}`;
+
   return (
-    <label className="block">
-      <span className="mb-0.5 flex justify-between gap-2">
-        <span className="text-mute">{param.label}</span>
-        <span className="shrink-0 text-ink">{describeParam(param, value, units)}</span>
+    <div>
+      <span className="mb-0.5 flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-mute">{param.label}</label>
+        <NumberBox
+          label={`${param.label}, typed`}
+          value={scale(value)}
+          // Typing may go a little past the slider's tidy ends, to the setting's true limits.
+          min={scale(param.min)}
+          max={scale(param.max)}
+          digits={digits}
+          unit={unit}
+          snap={digits === 0 ? 1 : undefined}
+          onChange={n => onChange(isLength ? toMeters(units, n) : n)}
+        />
       </span>
       <input
+        id={id}
         type="range"
         min={min}
         max={max}
@@ -55,6 +71,6 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
         onChange={e => onChange(isLength ? toMeters(units, Number(e.target.value)) : Number(e.target.value))}
         className="w-full"
       />
-    </label>
+    </div>
   );
 }

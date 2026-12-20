@@ -19,7 +19,7 @@ import { AVERAGE_SOIL, GROUND_CHOICES } from '../src/model/soil';
 import { longestLeg, shapeFromSpace } from '../src/model/rhombic';
 import { formatCut, formatThickness, metersTo, toMeters, wavelengthMeters } from '../src/model/units';
 import { designToText, FIRST_DESIGN, textToDesign, type DesignState } from '../src/model/designLink';
-import { fromShare, minimize, scorePattern, tunableParams } from '../src/model/optimize';
+import { firstStep, toShare, fromShare, minimize, scoreMatch, scorePattern, tunableParams } from '../src/model/optimize';
 import { gammaToZ, readTouchstone, removeCoax, zToGamma } from '../src/model/touchstone';
 import { aimAdvice } from '../src/model/advice';
 import { runNec } from '../src/solver/engine';
@@ -542,14 +542,14 @@ describe('links', () => {
 
 describe('automatic tuning', () => {
   it('finds the bottom of a valley it has never seen', async () => {
-    const best = await minimize(async ([x, y]) => (x - 0.3) ** 2 + 10 * (y - x * x) ** 2, [0.9, 0.9], { maxTries: 200, firstStep: 0.1 });
+    const best = await minimize(async ([x, y]) => (x - 0.3) ** 2 + 10 * (y - x * x) ** 2, [0.9, 0.9], { maxTries: 200, firstStep: [0.1, 0.1] });
     expect(best.x[0]).toBeCloseTo(0.3, 1);
     expect(best.x[1]).toBeCloseTo(0.09, 1);
   });
 
   it('never leaves the allowed range, and respects its budget', async () => {
     let tries = 0;
-    const best = await minimize(async ([x]) => { tries += 1; expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1); return -x; }, [0.5], { maxTries: 40, firstStep: 0.1 });
+    const best = await minimize(async ([x]) => { tries += 1; expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1); return -x; }, [0.5], { maxTries: 40, firstStep: [0.1] });
     expect(best.x[0]).toBeCloseTo(1, 2);
     expect(tries).toBeLessThanOrEqual(42);
   });
@@ -560,9 +560,24 @@ describe('automatic tuning', () => {
     const ratio = (share: number) => swr(parseSweep(runNec(program, sweepDeck(build('dipole', 14.15, 'real', { length: fromShare(length, share) }), 14.15, 14.16, 2)))[0].impedance);
     const start = (0.85 - length.min) / (length.max - length.min);
     expect(ratio(start)).toBeGreaterThan(5);
-    const best = await minimize(async ([x]) => Math.log(ratio(x)), [start], { maxTries: 40, firstStep: 0.12 });
+    const best = await minimize(async ([x]) => Math.log(ratio(x)), [start], { maxTries: 40, firstStep: [firstStep(length)] });
     expect(ratio(best.x[0])).toBeLessThan(1.45);
   });
+
+  // Chris found this one. Its length alone can't get under 1.39:1, because the feedpoint is
+  // about 70 ohms. Drooping the ends lowers that toward 50 ohms, but only if the length is
+  // trimmed at the same time, and a search taking equal steps along both gave up at once.
+  it('droops a dipole into an inverted-V to reach 50 ohms', async () => {
+    const template = getTemplate('dipole');
+    const free = tunableParams(template, startingParams(template)).filter(p => p.key === 'length' || p.key === 'apex');
+    const at = (x: number[]) => ({ ...startingParams(template), ...Object.fromEntries(free.map((p, i) => [p.key, fromShare(p, x[i])])) });
+    const ratio = (x: number[]) => swr(parseSweep(runNec(program, sweepDeck(build('dipole', 14.15, 'real', at(x)), 14.15, 14.16, 2)))[0].impedance);
+    const start = free.map(p => toShare(p, startingParams(template)[p.key]));
+    expect(ratio(start)).toBeGreaterThan(1.35);
+    const line = (x: number[]) => parseSweep(runNec(program, sweepDeck(build('dipole', 14.15, 'real', at(x)), 14.15, 14.16, 2)))[0].impedance;
+    const best = await minimize(async x => scoreMatch([line(x)], true), start, { maxTries: 100, firstStep: free.map(firstStep) });
+    expect(ratio(best.x)).toBeLessThan(1.15);
+  }, 60_000);
 
   it('will not trade away a good match for a little gain', () => {
     const result = solve(build('yagi', 14.15, 'free'));

@@ -45,3 +45,52 @@ export function NumberField({ label, value, min, max, step = 1, whole = false, o
     </label>
   );
 }
+
+interface NumberBoxProps {
+  label: string; // read out by screen readers, since the box has no words beside it
+  value: number;
+  min: number;
+  max: number;
+  digits: number; // decimal places to show when nobody is typing
+  unit: string; // shown after the box, such as "ft" or "°"
+  /** Snap what's typed to this step. Leave it out to keep exactly what was typed. */
+  snap?: number;
+  onChange: (value: number) => void;
+}
+
+/**
+ * A small box that sits beside a slider, so you can type an exact number instead of
+ * chasing it with the mouse. Like NumberField, it only passes on numbers in range.
+ * Moving the slider changes the number in the box, and typing moves the slider.
+ */
+export function NumberBox({ label, value, min, max, digits, unit, snap, onChange }: NumberBoxProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const tidy = (n: number) => (snap ? Math.round(n / snap) * snap : n);
+  const isValid = (n: number) => Number.isFinite(n) && tidy(n) >= min - 1e-9 && tidy(n) <= max + 1e-9;
+  const draftIsBad = draft !== null && !isValid(parseFloat(draft));
+
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <input
+        type="number"
+        inputMode="decimal" // phones show a keyboard with a decimal point
+        min={min}
+        max={max}
+        step="any" // any number may be typed; the arrow keys still move a little
+        value={draft ?? String(Number(value.toFixed(digits)))}
+        aria-label={label}
+        aria-invalid={draftIsBad}
+        title={`${Number(min.toFixed(digits))} to ${Number(max.toFixed(digits))}`}
+        onChange={event => {
+          setDraft(event.target.value);
+          const n = parseFloat(event.target.value);
+          if (isValid(n)) onChange(tidy(n));
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+        className={`h-8 w-[4.5rem] rounded border bg-field px-1.5 text-right font-medium text-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${draftIsBad ? 'border-bad' : 'border-line'}`}
+      />
+      <span className="w-5 text-ink">{unit}</span>
+    </span>
+  );
+}
