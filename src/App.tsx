@@ -35,6 +35,7 @@ import { Designs } from './components/Designs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Tip, TipsButton, TipsCheckbox } from './components/Tips';
 import { Figure, Fold, Menu, StickyFigures, Tabs } from './components/Layout';
+import { FlatView } from './components/FlatView';
 import { No3D } from './components/No3D';
 import { Measurement } from './components/Measurement';
 import { NumberField } from './components/NumberField';
@@ -42,6 +43,7 @@ import { ParamControl } from './components/ParamControl';
 import { PolarPlot } from './components/PolarPlot';
 import { SweepCharts, SwrChart } from './components/SweepCharts';
 import { Wordmark } from './components/Wordmark';
+import { PICTURE_CHOICES, savedPicture, savePicture, type Picture } from './view/scene';
 import { THEME_CHOICES, useTheme, type ThemeChoice } from './theme';
 
 // The 3D library is the biggest part of the program. "lazy" downloads it separately,
@@ -146,6 +148,8 @@ export default function App() {
   const { choice: themeChoice, theme, pickTheme } = useTheme();
   const [showPattern, setShowPattern] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [picture, setPicture] = useState<Picture>(savedPicture); // 3D, or the plain drawing
+  const pickPicture = (next: Picture) => { setPicture(next); savePicture(next); };
   const [fitCount, setFitCount] = useState(0); // goes up by 1 each time you press Fit
   const [azimuthCut, setAzimuthCut] = useState<number | null>(null); // null = follow the peak
   const [elevationCut, setElevationCut] = useState<number | null>(null);
@@ -348,6 +352,12 @@ export default function App() {
     </>
   );
 
+  // Both kinds of antenna picture take the same information.
+  const pictureProps = {
+    model, pattern: result?.pattern ?? null, showPattern, showGrid, units, theme,
+    fitKey: `${templateId} ${frequencyMHz} ${ground} ${fitCount}`,
+  };
+
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 xl:px-5">
@@ -382,6 +392,7 @@ export default function App() {
               <>
                 <Select label="Units" value={units} options={UNIT_CHOICES} onChange={pickUnits} />
                 <Select label="Colors" value={themeChoice} options={THEME_CHOICES} onChange={id => pickTheme(id as ThemeChoice)} />
+                <Select label="Antenna picture" value={picture} options={PICTURE_CHOICES} onChange={id => pickPicture(id as Picture)} />
                 <label className="flex min-h-9 cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={showPattern} onChange={e => setShowPattern(e.target.checked)} /> Show the pattern
                 </label>
@@ -485,22 +496,14 @@ export default function App() {
             <Figure name="Feedpoint" value={result ? shortImpedance(result.impedance) : '—'} unit="Ω" note={matchedBy && lineZ ? `${shortImpedance(lineZ)} Ω after the ${matchedBy}` : solving ? 'Solving…' : undefined} tip={TIPS.feedpoint} />
           </dl>
           <div className="relative h-[55vh] min-h-72 lg:h-auto lg:min-h-0 lg:flex-1">
-            <ErrorBoundary name="The 3D view" explain={(message, retry) => (/webgl/i.test(message) ? <No3D onRetry={retry} /> : null)}>
-              <Suspense fallback={<p className="p-5 text-mute">Loading the 3D view…</p>}>
-                <div className="absolute inset-0">
-                  <Viewer3D
-                    model={model}
-                    pattern={result?.pattern ?? null}
-                    showPattern={showPattern}
-                    showGrid={showGrid}
-                    units={units}
-                    theme={theme}
-                    fitKey={`${templateId} ${frequencyMHz} ${ground} ${fitCount}`}
-                  />
-                </div>
-              </Suspense>
-              <button className="btn absolute bottom-3 right-3" onClick={() => setFitCount(fitCount + 1)}>Reset view</button>
-            </ErrorBoundary>
+            {picture === 'plain' ? <FlatView {...pictureProps} /> : (
+              <ErrorBoundary name="The 3D view" explain={(message, retry) => (/webgl/i.test(message) ? <><div className="absolute inset-x-0 bottom-0 top-10"><FlatView {...pictureProps} /></div><No3D onRetry={retry} onKeepPlain={() => pickPicture('plain')} /></> : null)}>
+                <Suspense fallback={<p className="p-5 text-mute">Loading the 3D view…</p>}>
+                  <div className="absolute inset-0"><Viewer3D {...pictureProps} /></div>
+                </Suspense>
+              </ErrorBoundary>
+            )}
+            <button className="btn absolute bottom-3 right-3" onClick={() => setFitCount(fitCount + 1)}>Reset view</button>
           </div>
         </main>
 
