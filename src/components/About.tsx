@@ -1,4 +1,4 @@
-// About.tsx - the small line at the bottom of the page, and the box it opens.
+// About.tsx - what goes in the bar at the bottom of the page, and the box it opens.
 //
 // The engine's license (GNU GPL version 3) asks for three things wherever the program is
 // offered: say there is no warranty, show how to read the license, and say clearly where
@@ -7,9 +7,9 @@
 import { useRef } from 'react';
 import { version } from '../../package.json';
 import { Feedback } from './Feedback';
+import { FooterBar, barItem } from './FooterBar';
 
 const SOURCE = 'https://github.com/CoolCMo/antenna-bench';
-const SUPPORT = 'https://ko-fi.com/qsldesignfoundry';
 const SIBLING = 'https://great-circle-visualizer.christophercmoore.workers.dev/';
 
 const base = import.meta.env.BASE_URL; // the folder the site lives in, from vite.config.ts
@@ -20,18 +20,11 @@ export function About() {
   const link = (href: string, text: string) => <a className="link" href={href} target="_blank" rel="noreferrer">{text}</a>;
 
   return (
-    <footer className="flex shrink-0 items-center justify-between gap-5 border-t border-line bg-panel px-5 text-xs text-mute">
-      {/* The same credit and the same wording as the Great Circle visualizer. */}
-      <p className="py-1.5">
-        ©&nbsp;2026 Christopher C. Moore. Every feature here is free. If this tool's useful to you, <span className="whitespace-nowrap">{link(SUPPORT, 'a one-time contribution')}</span> is
-        welcome but never required.
-      </p>
-      <div className="flex shrink-0 flex-col items-end gap-x-5 sm:flex-row sm:items-center">
-        <a className="flex min-h-7 items-center hover:text-ink" href={SIBLING} target="_blank" rel="noreferrer">Beam heading map</a>
-        {/* The address of the page holds the whole design, so a link is all it takes to show us. */}
-        <Feedback className="min-h-7 hover:text-ink" subject={`Antenna Bench ${version}`} detailsLabel="Include a link to my design" details={() => (location.hash.length > 1 ? location.href : null)} />
-        <button className="min-h-7 hover:text-ink" onClick={() => box.current?.showModal()}>About &amp; license</button>
-      </div>
+    <FooterBar>
+      <a className={barItem} href={SIBLING} target="_blank" rel="noreferrer">Beam heading map</a>
+      {/* The address of the page holds the whole design, so a link is all it takes to show us. */}
+      <Feedback className={barItem} subject={`Antenna Bench ${version}`} detailsLabel="Include a link to my design" details={() => (location.hash.length > 1 ? location.href : null)} />
+      <button className={barItem} onClick={() => box.current?.showModal()}>About &amp; license</button>
 
       {/* <dialog> is the browser's own pop-up box. It handles the Esc key for us. */}
       <dialog ref={box} aria-label="About Antenna Bench" className="dialog max-w-lg">
@@ -60,6 +53,6 @@ export function About() {
           <button className="btn w-full" onClick={() => box.current?.close()}>Close</button>
         </div>
       </dialog>
-    </footer>
+    </FooterBar>
   );
 }
