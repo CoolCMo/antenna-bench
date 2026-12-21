@@ -93,6 +93,22 @@ git push          # saves the code to GitHub
 npm run deploy    # updates the live site
 ```
 
+## Checking it in a real browser
+
+`npm test` checks the antenna math. The browser tests in `tests/browser` open the built site in
+Google Chrome, without a window, and use it the way a person would: every design, the tuner, the
+tabs, settings, sharing, printing, phone widths, and light and dark colors. In PowerShell:
+
+```powershell
+npm run build
+cd tests\browser
+npm ci           # the first time only: gets Playwright, which drives your own Chrome
+npm test         # about a minute; every line says PASS or FAIL
+node run.mjs https://coolcmo.github.io/antenna-bench/   # the live site instead
+```
+
+`tests/browser/harness.mjs` is the same in all three QDF tools. Change one, change all three.
+
 ## Finding your way around the code
 
 Follow it in the order it runs:

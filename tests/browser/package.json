@@ -1,0 +1,12 @@
+{
+  "name": "antenna-bench-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Opens Antenna Bench in Google Chrome and checks it the way a person would use it.",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
