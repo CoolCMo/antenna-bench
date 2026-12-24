@@ -114,7 +114,7 @@ await group('Opening the page (desktop, light colors)', async () => {
   check('the footer says every feature is free', footerText.includes('Every feature here is free'));
   check('the footer links to Ko-fi', (await footer.locator('a[href*="ko-fi.com/qsldesignfoundry"]').count()) > 0);
   check('the footer links to the Azimuth Visualizer', (await footer.locator('a[href*="azimuth.qdflabs.com"]').count()) > 0);
-  check('the footer does not link to What Antenna Fits yet (testers first)', (await footer.locator('a[href*="antenna-fits"]').count()) === 0);
+  check('the footer links to What Antenna Fits', (await footer.locator('a[href*="fits.qdflabs.com"]').count()) > 0);
   allErrors.push(...errors);
   await page.context().close();
 });

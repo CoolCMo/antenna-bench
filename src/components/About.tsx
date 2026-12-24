@@ -12,6 +12,7 @@ import { FooterBar, barItem } from './FooterBar';
 const SOURCE = 'https://github.com/CoolCMo/antenna-bench';
 const SIBLING = 'https://azimuth.qdflabs.com/';
 
+const FITS = 'https://fits.qdflabs.com/';
 const HOME = 'https://qdflabs.com/';
 
 const base = import.meta.env.BASE_URL; // the folder the site lives in, from vite.config.ts
@@ -24,6 +25,7 @@ export function About() {
   return (
     <FooterBar>
       <a className={barItem} href={SIBLING} target="_blank" rel="noreferrer">Beam heading map</a>
+      <a className={barItem} href={FITS} target="_blank" rel="noreferrer">What fits my space?</a>
       <a className={barItem} href={HOME} target="_blank" rel="noreferrer">QDF Labs</a>
       {/* The address of the page holds the whole design, so a link is all it takes to show us. */}
       <Feedback className={barItem} subject={`Antenna Bench ${version}`} detailsLabel="Include a link to my design" details={() => (location.hash.length > 1 ? location.href : null)} />
