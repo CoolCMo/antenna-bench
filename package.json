@@ -1,7 +1,7 @@
 {
   "name": "antenna-bench",
   "private": true,
-  "version": "1.7.3",
+  "version": "1.8.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run --testTimeout=60000",
     "lint": "oxlint",
-    "deploy": "npm run build && gh-pages -d dist --dotfiles"
+    "deploy": "npm run build && npx --yes wrangler@4 deploy"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "^0.4.2",
@@ -28,7 +28,6 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "gh-pages": "^6.3.0",
     "oxlint": "^1.98.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",

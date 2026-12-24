@@ -4,11 +4,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  // GitHub Pages serves this project from a SUBFOLDER:
-  //   https://coolcmo.github.io/antenna-bench/
-  // "base" is glued onto the front of every file address. If you rename the repo or
-  // move to Cloudflare, change this to match ('/' when the site is not in a subfolder).
-  base: '/antenna-bench/',
+  // "base" is glued onto the front of every file address. The site has an address to itself
+  // (https://bench.qdflabs.com), so that's just "/".
+  base: '/',
 
   // Teaches Vite to understand JSX, the HTML-looking syntax in .tsx files.
   plugins: [react()],

@@ -1,0 +1,9 @@
+{
+  // Settings for Cloudflare, which hosts the site at https://bench.qdflabs.com.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "antenna-bench",
+  "compatibility_date": "2026-10-10",
+  "workers_dev": false, // only the address above, not a second workers.dev one
+  // Static site only: no program runs on Cloudflare, it just hands out the files in dist/.
+  "assets": { "directory": "./dist" }
+}

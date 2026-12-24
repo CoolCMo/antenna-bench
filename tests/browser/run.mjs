@@ -5,7 +5,7 @@
 //   cd tests\browser
 //   npm ci                         once, to get Playwright (about 10 MB; it uses your own Chrome)
 //   npm test                       test the build in dist\
-//   node run.mjs https://coolcmo.github.io/antenna-bench/    test the live site instead
+//   node run.mjs https://bench.qdflabs.com/    test the live site instead
 //
 // PROGRAM FLOW
 //   Each group() below opens a fresh tab, does what a person would do, and check()s what
@@ -27,7 +27,7 @@ const HARMLESS = [/THREE\.Clock/i, /GPU stall due to ReadPixels/i, /Automatic fa
 
 // The live site if one was named, otherwise the build in dist\ served from this computer.
 const given = addressFromCommandLine();
-const site = given ? { url: given, close: async () => {} } : await serve(join(project, 'dist'), { base: '/antenna-bench/' });
+const site = given ? { url: given, close: async () => {} } : await serve(join(project, 'dist'), { base: '/' });
 console.log(`Testing Antenna Bench ${given ? 'at' : `${version} build at`} ${site.url}`);
 
 const browser = await openBrowser();
@@ -113,7 +113,7 @@ await group('Opening the page (desktop, light colors)', async () => {
   check('the footer has the copyright line', footerText.includes('© 2026 Christopher C. Moore'), footerText);
   check('the footer says every feature is free', footerText.includes('Every feature here is free'));
   check('the footer links to Ko-fi', (await footer.locator('a[href*="ko-fi.com/qsldesignfoundry"]').count()) > 0);
-  check('the footer links to the Azimuth Visualizer', (await footer.locator('a[href*="great-circle-visualizer"]').count()) > 0);
+  check('the footer links to the Azimuth Visualizer', (await footer.locator('a[href*="azimuth.qdflabs.com"]').count()) > 0);
   check('the footer does not link to What Antenna Fits yet (testers first)', (await footer.locator('a[href*="antenna-fits"]').count()) === 0);
   allErrors.push(...errors);
   await page.context().close();

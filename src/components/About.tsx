@@ -10,7 +10,9 @@ import { Feedback } from './Feedback';
 import { FooterBar, barItem } from './FooterBar';
 
 const SOURCE = 'https://github.com/CoolCMo/antenna-bench';
-const SIBLING = 'https://great-circle-visualizer.christophercmoore.workers.dev/';
+const SIBLING = 'https://azimuth.qdflabs.com/';
+
+const HOME = 'https://qdflabs.com/';
 
 const base = import.meta.env.BASE_URL; // the folder the site lives in, from vite.config.ts
 
@@ -22,6 +24,7 @@ export function About() {
   return (
     <FooterBar>
       <a className={barItem} href={SIBLING} target="_blank" rel="noreferrer">Beam heading map</a>
+      <a className={barItem} href={HOME} target="_blank" rel="noreferrer">QDF Labs</a>
       {/* The address of the page holds the whole design, so a link is all it takes to show us. */}
       <Feedback className={barItem} subject={`Antenna Bench ${version}`} detailsLabel="Include a link to my design" details={() => (location.hash.length > 1 ? location.href : null)} />
       <button className={barItem} onClick={() => box.current?.showModal()}>About &amp; license</button>
@@ -32,7 +35,7 @@ export function About() {
           <h2 className="text-lg font-semibold">Antenna Bench {version}</h2>
           <p>Copyright © 2026 Christopher C. Moore. Free to use, and everything runs on your own computer. Nothing you design is uploaded.</p>
           <p>
-            A free tool from QSL | Design Foundry. For beam headings, try the {link(SIBLING, 'Great Circle Azimuth and Beam Width Visualizer')}.
+            A free tool from {link(HOME, 'QDF Labs')}, the workshop of QSL | Design Foundry. For beam headings, try the {link(SIBLING, 'Great Circle Azimuth and Beam Width Visualizer')}.
             Questions or problems? Use "Contact & feedback" at the bottom of the page.
           </p>
           <p>
