@@ -33,7 +33,7 @@ export function About() {
           <p>Copyright © 2026 Christopher C. Moore. Free to use, and everything runs on your own computer. Nothing you design is uploaded.</p>
           <p>
             A free tool from QSL | Design Foundry. For beam headings, try the {link(SIBLING, 'Great Circle Azimuth and Beam Width Visualizer')}.
-            Questions or problems? Use "Send feedback" at the bottom of the page.
+            Questions or problems? Use "Contact & feedback" at the bottom of the page.
           </p>
           <p>
             This stands on other people's work. Gerald Burke and Andrew Poggio created NEC at Lawrence Livermore National Laboratory. The

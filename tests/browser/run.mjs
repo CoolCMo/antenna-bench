@@ -529,13 +529,13 @@ await group('Save or share', async () => {
   await page.context().close();
 });
 
-await group('Send feedback', async () => {
+await group('Contact & feedback', async () => {
   const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
   await waitForSolve(page);
-  await page.locator('footer').getByRole('button', { name: 'Send feedback' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Send feedback' });
+  await page.locator('footer').getByRole('button', { name: 'Contact & feedback' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Contact & feedback' });
   check('the feedback box opens', await dialog.isVisible());
-  check('it shows the address', (await dialog.innerText()).includes('qsldesignfoundry@gmail.com'));
+  check('it shows the address', (await dialog.innerText()).includes('info@qdflabs.com'));
   const gmail = await dialog.getByRole('link', { name: 'Write in Gmail' }).getAttribute('href');
   check('the Gmail button names this tool and version', decodeURIComponent(gmail).includes(`Antenna Bench ${version}`), gmail);
   check('there is a button for an email program', (await dialog.getByRole('link', { name: 'My email program' }).getAttribute('href')).startsWith('mailto:'));

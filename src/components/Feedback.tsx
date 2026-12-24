@@ -1,4 +1,4 @@
-// Feedback.tsx - "Send feedback", in a way that works for everybody.
+// Feedback.tsx - "Contact & feedback", in a way that works for everybody.
 //
 // WHY A BOX? The usual email link (it starts with "mailto:") only asks the computer to open
 // its email program. Plenty of people read their mail in a browser and have never set one
@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 
 // Put together here, not written out, so the simpler programs that collect addresses for
 // spam don't find it.
-const ADDRESS = ['qsldesignfoundry', 'gmail.com'].join('@');
+const ADDRESS = ['info', 'qdflabs.com'].join('@');
 
 interface Props {
   subject: string; // says which tool and version it's about
@@ -49,11 +49,11 @@ export function Feedback({ subject, details, detailsLabel, className }: Props) {
 
   return (
     <>
-      <button type="button" className={className} onClick={open}>Send feedback</button>
-      <dialog ref={box} aria-label="Send feedback" className="dialog max-w-md text-base">
+      <button type="button" className={className} onClick={open}>Contact & feedback</button>
+      <dialog ref={box} aria-label="Contact & feedback" className="dialog max-w-md text-base">
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Send feedback</h2>
-          <p>Something wrong, confusing, or missing? We'd like to know. Write to:</p>
+          <h2 className="text-lg font-semibold">Contact & feedback</h2>
+          <p>Got a question? Found something wrong, confusing, or missing? Write to:</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <b className="select-all break-all">{ADDRESS}</b>
             <button type="button" className="btn" onClick={() => copy('address', ADDRESS)}>{copied === 'address' ? 'Copied' : 'Copy address'}</button>
