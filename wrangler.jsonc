@@ -1,5 +1,6 @@
 {
   // Settings for Cloudflare, which hosts the site at https://bench.qdflabs.com.
+  // A push to main builds and publishes it.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "antenna-bench",
   "compatibility_date": "2026-10-10",
