@@ -156,6 +156,7 @@ export interface View {
   points: Point3[]; // what must be in the picture
   radius: number; // size of a ball that holds everything we want to see
   lobeSize: number; // how big to draw the radiation pattern
+  feed: Point3; // the middle of the action: where the coax connects
 }
 
 /** How much the camera takes in from top to bottom, in degrees. */
@@ -203,7 +204,7 @@ export function measure(model: AntennaModel): View {
   points.push([fx, fy + lobeSize, fz]);
 
   // The ball's corners are mostly empty, so move in a little.
-  return { points, radius: halfDiagonal() * 0.88, lobeSize };
+  return { points, radius: halfDiagonal() * 0.88, lobeSize, feed: [fx, fy, fz] };
 }
 
 /** Place the camera so everything in the view fits a picture this shape (width / height). */
@@ -234,11 +235,15 @@ export function aimCamera(view: View, shape: number) {
 
 /**
  * Should the camera aim again? Small changes leave it alone, or the view would jump while
- * you drag a slider. Once the antenna has grown or shrunk by about two thirds, aim again.
+ * you drag a slider. Once the antenna has grown or shrunk by about two thirds, aim again. Do the
+ * same if it has moved by half the size of the view, such as up a taller mast. Otherwise it
+ * could leave the picture altogether.
  */
-export function shouldAim(before: { key: string; radius: number }, key: string, radius: number): boolean {
-  const change = radius / before.radius;
-  return key !== before.key || change >= 1.67 || change <= 0.6;
+export interface Aimed { key: string; radius: number; feed: Point3 }
+export function shouldAim(before: Aimed, key: string, view: View): boolean {
+  const change = view.radius / before.radius;
+  const moved = Math.hypot(...subtract(view.feed, before.feed));
+  return key !== before.key || change >= 1.67 || change <= 0.6 || moved > before.radius / 2;
 }
 
 // ---------------------------------------------------------------------------

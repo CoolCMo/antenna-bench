@@ -16,7 +16,7 @@
 //   pointer   the browser's one word for a mouse, a finger or a pen.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { antennaParts, aimCamera, COLORS, cross, dot, FIELD_OF_VIEW, groundSquares, measure, patternShape, shouldAim, subtract, toScene, travel, unit, type Point3 } from '../view/scene';
+import { antennaParts, aimCamera, COLORS, cross, dot, FIELD_OF_VIEW, groundSquares, measure, patternShape, shouldAim, type Aimed, subtract, toScene, travel, unit, type Point3 } from '../view/scene';
 import { PictureCaption, type PictureProps } from './PictureCaption';
 
 /** The camera. "turn" goes around the antenna, and "tilt" goes up and down, both in radians. */
@@ -47,11 +47,11 @@ export function FlatView({ model, pattern, showPattern, showGrid, units, theme, 
   }, []);
 
   // Aim the camera when the antenna or the space changes a lot. See shouldAim().
-  const aimed = useRef({ key: '', radius: 0 });
+  const aimed = useRef<Aimed>({ key: '', radius: 0, feed: [0, 0, 0] });
   useEffect(() => {
     const key = `${fitKey} ${size.width} ${size.height}`;
-    if (!size.width || !size.height || !shouldAim(aimed.current, key, view.radius)) return;
-    aimed.current = { key, radius: view.radius };
+    if (!size.width || !size.height || !shouldAim(aimed.current, key, view)) return;
+    aimed.current = { key, radius: view.radius, feed: view.feed };
     const { target, direction, distance } = aimCamera(view, size.width / size.height);
     setCamera({ target, distance, turn: Math.atan2(direction[0], direction[2]), tilt: Math.asin(direction[1]) });
   }, [fitKey, size, view]);

@@ -44,8 +44,11 @@ export const FIRST_DESIGN: DesignState = {
   sweepSteps: 29,
 };
 
-/** Numbers as short text: 10.500000001 becomes "10.5". */
-const short = (n: number) => String(Number(n.toFixed(5)));
+/**
+ * Numbers as short text. Twelve figures keep everything you can type, and still drop the dust
+ * that computer arithmetic leaves behind: 0.30000000000000004 becomes "0.3".
+ */
+const short = (n: number) => String(Number(n.toPrecision(12)));
 
 export function designToText(d: DesignState): string {
   const template = getTemplate(d.templateId);

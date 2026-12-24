@@ -29,18 +29,21 @@ interface AutoTuneProps {
   sweepTo: number;
   units: Units;
   blocked: string | null;
+  /** Everything about the design except the settings being tuned, as text. If it changes, a tune in progress is for the wrong antenna. */
+  basis: string;
   /** Builds the antenna with different settings and everything else the same. */
   buildWith: (p: ParamValues) => AntennaModel;
   onResult: (p: ParamValues) => void;
 }
 
-export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sweepTo, units, blocked, buildWith, onResult }: AutoTuneProps) {
+export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sweepTo, units, blocked, basis, buildWith, onResult }: AutoTuneProps) {
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState<Goal>('match');
   const [ticks, setTicks] = useState<Record<string, boolean>>({}); // only the ones you changed
   const [progress, setProgress] = useState<{ tries: number; of: number; swr: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [interrupted, setInterrupted] = useState(false); // you changed the design while it was working
   // The panel opens below the button, and on a short screen its Start button can land out
   // of sight. Bring the whole panel into view when it opens.
   const panel = useRef<HTMLElement>(null);
@@ -54,6 +57,21 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
     setProgress(null);
   };
   useEffect(() => () => { run.current += 1; cancelTries(); }, []); // when the panel goes away
+
+  // Change the band, the ground or anything else, and a tune in progress is answering a question
+  // about an antenna that's gone. Stop it, so it can't put its answer on the new one. Old results
+  // go away too, since "Before" and "After" were for the old design.
+  const isTuning = progress !== null;
+  const seen = useRef({ basis, params });
+  useEffect(() => {
+    const old = seen.current;
+    seen.current = { basis, params };
+    if (old.basis !== basis) setOutcome(null);
+    if (isTuning && (old.basis !== basis || old.params !== params)) {
+      stop();
+      setInterrupted(true);
+    }
+  }, [basis, params, isTuning]);
 
   const goals = GOALS.filter(g => template.beam || !g.beamsOnly);
   const picked = goals.find(g => g.id === goal) ?? goals[0];
@@ -74,6 +92,7 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
     let of = Math.min(160, 30 + 25 * list.length); // most tries allowed; a second pass adds more
     setOutcome(null);
     setError(null);
+    setInterrupted(false);
     setProgress({ tries: 0, of, swr: NaN });
 
     const withShares = (x: number[]): ParamValues => ({ ...params, ...Object.fromEntries(list.map((p, i) => [p.key, fromShare(p, x[i])])) });
@@ -195,6 +214,7 @@ export function AutoTune({ template, params, frequencyMHz, alsoAt, sweepFrom, sw
         <button className="btn btn-primary w-full" onClick={() => start()} disabled={blocked !== null || free.length === 0}>{free.length === 0 ? 'Tick something to change' : 'Start'}</button>
       )}
       {error && <p role="alert" className="text-bad">{error}</p>}
+      {interrupted && !progress && <p role="status" className="text-warn">You changed the design, so the tuning stopped and nothing was adjusted. Press Start to tune this one.</p>}
       {outcome && (
         <div className="space-y-2" role="status">
           {outcome.better ? (

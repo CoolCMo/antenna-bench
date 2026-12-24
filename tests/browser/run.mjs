@@ -278,6 +278,145 @@ await group('The tabs on the right', async () => {
   await page.context().close();
 });
 
+// The next groups came from an outside test run by Mo (momentic.ai) on Dec 24, 2026.
+await group('Number boxes keep what you typed', async () => {
+  const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
+  await waitForSolve(page);
+  const typeIn = async (box, text) => { await box.click(); await box.fill(''); await box.pressSequentially(text); await box.press('Tab'); await page.waitForTimeout(150); return box.inputValue(); };
+
+  await antennaList(page).selectOption({ label: 'Small Magnetic Loop' });
+  await waitForSolve(page);
+  const loss = page.getByLabel('Loss in the capacitor and joints, typed');
+  check('the loop\'s starting loss shows as 0.03, not 0', (await loss.inputValue()) === '0.03', await loss.inputValue());
+  check('a loss of 0.2 ohms can be typed', (await typeIn(loss, '0.2')) === '0.2', await loss.inputValue());
+  const slider = Number(await page.getByLabel('Loss in the capacitor and joints', { exact: true }).inputValue());
+  check('...and its slider agrees', Math.abs(slider - 0.2) < 1e-6, String(slider));
+  const around = page.getByLabel('Distance around (% of λ), typed');
+  check('a half percent can be typed', (await typeIn(around, '15.5')) === '15.5', await around.inputValue());
+  const design = page.locator('section[aria-label="Design"]');
+  check('the copper tip uses the control\'s real name', await design.getByText('Under "Made of", pick copper pipe').isVisible());
+
+  await page.locator('summary', { hasText: 'Ground' }).first().click();
+  await page.getByLabel('What is under it').selectOption({ label: 'My own figures' });
+  const conductivity = page.getByLabel('Conductivity (S/m)');
+  check('a conductivity of 0.00017 stays 0.00017', (await typeIn(conductivity, '0.00017')) === '0.00017', await conductivity.inputValue());
+
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.locator('summary', { hasText: 'Ferrite choke' }).click();
+  const turns = page.getByLabel('Turns', { exact: true });
+  check('typing too big a number puts back the old one, not part of what you typed', (await typeIn(turns, '38')) === '10', await turns.inputValue());
+  await dropdown(page, 'Ferrite').selectOption({ label: 'Mix 61 (best above 100 MHz)' });
+  await page.getByLabel('Core size').selectOption('ft114');
+  await page.getByLabel('Frequency, MHz').fill('7.1');
+  await page.waitForTimeout(300);
+  check('the choke calculator doesn\'t ask for more turns than it takes', await page.getByText('over 30', { exact: true }).isVisible() && await page.getByText('More than 30 turns isn\'t practical').isVisible());
+  await page.getByLabel('Frequency, MHz').fill('50.1');
+  await page.waitForTimeout(300);
+  const choke = page.locator('details', { hasText: 'Ferrite choke' }).last();
+  check('above the mix\'s last figure, the choke calculator gives no estimate', await choke.getByText('Our figures for this mix stop at 30 MHz').isVisible() && !/about [\d,]+ Ω/.test(await choke.innerText()), await choke.innerText());
+  await page.locator('summary', { hasText: 'Tuner settings' }).click().catch(() => {});
+  const tuner = page.locator('details', { hasText: 'Use the feedpoint of the antenna on screen' }).last();
+  await tuner.getByRole('checkbox').uncheck();
+  await tuner.getByLabel('Antenna R').fill('50');
+  await tuner.getByLabel('Antenna X').fill('50');
+  await page.waitForTimeout(300);
+  const parts = await tuner.innerText();
+  check('the tuner never lists a 0 pF capacitor', parts.includes('63.5 pF') && parts.includes('nothing needed') && !/\b0 pF/.test(parts), parts);
+  allErrors.push(...errors);
+  await page.context().close();
+});
+
+await group('Calculators when the antenna has no answer', async () => {
+  const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
+  await waitForSolve(page);
+  await page.locator('summary', { hasText: 'Ground' }).first().click();
+  await page.getByLabel('What is under it').selectOption({ label: 'Perfect ground' });
+  await page.getByLabel('Apex angle, typed').fill('90');
+  await page.getByLabel('Height', { exact: true }).focus();
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(500);
+  check('an antenna touching the ground shows no feedpoint', (await figures(page)).Feedpoint.startsWith('—'), (await figures(page)).Feedpoint);
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  const tuner = page.locator('details', { hasText: 'Use the feedpoint of the antenna on screen' }).last();
+  check('the tuner says so, and suggests no parts', await tuner.getByText('no feedpoint to work from').isVisible() && (await tuner.getByText('In series').count()) === 0);
+  await page.locator('summary', { hasText: 'Coax loss' }).click();
+  const coax = page.locator('details', { hasText: 'Use the impedance of the antenna on screen' }).last();
+  check('coax loss says so, and shows no figures', await coax.getByText('no feedpoint to work from').isVisible() && (await coax.getByText('Power reaching the antenna').count()) === 0);
+  await coax.getByRole('checkbox').uncheck();
+  check('...but still works with typed figures', await coax.getByText('Power reaching the antenna').isVisible());
+  allErrors.push(...errors);
+  await page.context().close();
+});
+
+await group('SWR charts at the edges', async () => {
+  const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
+  await waitForSolve(page);
+  await page.getByRole('tab', { name: 'SWR', exact: true }).click();
+  const range = async (from, to) => {
+    const [start, stop] = [page.getByLabel('Start, MHz'), page.getByLabel('Stop, MHz')];
+    await stop.fill(String(to)); await start.fill(String(from)); await start.press('Tab');
+    await page.getByText(`The line runs from ${from.toFixed(2)} to ${to.toFixed(2)} MHz`).waitFor({ timeout: 60_000 });
+  };
+  await page.getByText('The line runs from 14.00 to 14.35 MHz').waitFor({ timeout: 60_000 });
+  check('the Smith chart names its amber dot', await page.getByText('The amber dot is 14.15 MHz').isVisible());
+  await range(15, 16);
+  check('the Smith chart doesn\'t claim a dot it isn\'t showing', (await page.getByText('The amber dot').count()) === 0 && await page.getByText('14.15 MHz is outside this sweep').isVisible());
+  await range(18, 20);
+  check('SWR above 10 is labeled "10+" and explained', await page.getByText('10+', { exact: true }).isVisible() && await page.getByText('The SWR is above 10 everywhere').isVisible());
+
+  await page.getByLabel('Measurement file').setInputFiles({ name: 'three.s1p', mimeType: 'text/plain', buffer: Buffer.from('# kHz S MA R 75\n14000 0 0\n14150 0.2 0\n14350 0.4 180\n') });
+  check('a measurement outside the sweep says so', await page.getByText('None of your measured points are inside').isVisible());
+  const load = lines => page.getByLabel('Measurement file').setInputFiles({ name: 'mine.s1p', mimeType: 'text/plain', buffer: Buffer.from('# MHz S RI R 50\n' + lines.join('\n')) });
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await load(['14.00 0 0', '14.15 0 0', '14.25 0 0', '14.35 0 0']);
+  await range(13.9, 14.4);
+  check('a flat measurement gets no advice about length', await page.getByText('about the same all the way across').isVisible() && (await page.getByText('acts a little').count()) === 0);
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await load(['13.90 0.6 0', '14.00 0.3 0', '14.05 0.02 0', '14.20 0.3 0', '14.40 0.6 0']);
+  check('a measurement with a real dip still does', await page.getByText('acts a little long').waitFor({ timeout: 5000 }).then(() => true, () => false), await page.locator('p', { hasText: 'Yours: best' }).allInnerTexts().then(t => t.join()));
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await load(['14.00 0 0', '14.15 0.2 0', '14.35 0.4 0']);
+  await range(14.02, 14.2);
+  check('one measured point inside the sweep isn\'t called none', await page.getByText('Only one of your measured points is inside this sweep, at 14.150 MHz').isVisible());
+  allErrors.push(...errors);
+  await page.context().close();
+});
+
+await group('Changing the design while tuning', async () => {
+  const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
+  await waitForSolve(page);
+  const band = dropdown(page, 'Band');
+  const pick = async name => band.selectOption(await band.locator('option').filter({ hasText: new RegExp(`^${name}`) }).first().getAttribute('value'));
+  await pick('30 m');
+  await page.locator('summary', { hasText: 'Fine adjustments' }).click();
+  await page.getByLabel('Length scale, typed').fill('0.95');
+  await waitForSolve(page);
+  await page.getByRole('button', { name: 'Tune it for me' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
+  await pick('20 m');
+  check('picking another band stops the tuning, and says so', await page.getByText('You changed the design, so the tuning stopped').isVisible());
+  await page.waitForTimeout(8000);
+  check('...and the old answer never lands on the new band', (await page.getByLabel('Length scale, typed').inputValue()) === '0.95', await page.getByLabel('Length scale, typed').inputValue());
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByText('Before', { exact: true }).waitFor({ timeout: 120_000 });
+  check('tuning again works, and changes the length', (await page.getByLabel('Length scale, typed').inputValue()) !== '0.95');
+  await pick('17 m');
+  check('results for the old band go away', (await page.getByText('Before', { exact: true }).count()) === 0);
+
+  await antennaList(page).selectOption({ label: 'Fan Dipole (2 or 3 Bands)' });
+  await page.getByLabel('Frequency, MHz').fill('7.1');
+  await dropdown(page, 'Add another band').selectOption({ label: '20 m' });
+  check('each fan dipole length names its band', await page.getByLabel('10 m dipole, scale, typed').isVisible() && await page.getByLabel('20 m dipole, scale, typed').isVisible());
+
+  await antennaList(page).selectOption({ label: 'Cobweb (1 to 5 Bands)' });
+  await page.getByLabel('Frequency, MHz').fill('29');
+  await page.waitForTimeout(500);
+  check('a cobweb that can\'t have all five bands says how many it has', await page.locator('section[aria-label="Design"]').getByText('You asked for 5 bands').isVisible());
+  allErrors.push(...errors);
+  await page.context().close();
+});
+
 await group('Settings: units, colors, and the antenna picture', async () => {
   const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
   await waitForSolve(page);
@@ -301,6 +440,23 @@ await group('Settings: units, colors, and the antenna picture', async () => {
   await page.reload();
   await waitForSolve(page);
   check('the plain drawing choice is remembered after a reload', await plain.isVisible());
+  // Raising the antenna out of the picture has to bring the camera along.
+  await setting(page, 'Units', 'Metric (m, mm)');
+  const inked = () => plain.evaluate(c => { // how many dots aren't the background color
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 60) n++;
+    return n;
+  });
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await page.getByLabel('Height, typed').fill('20');
+  await page.getByLabel('Height, typed').press('Tab');
+  await waitForSolve(page);
+  await page.waitForTimeout(1000);
+  const followed = await inked();
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await page.waitForTimeout(500);
+  check('raising the dipole to 20 m keeps it in the plain drawing', followed > 0.6 * await inked(), `${followed} dots, against ${await inked()} after Reset view`);
   await setting(page, 'Antenna picture', '3D graphics');
   await canvas3d(page).first().waitFor({ timeout: 20_000 }).catch(() => {});
   check('"3D graphics" brings the 3D picture back', (await canvas3d(page).count()) > 0);
@@ -347,6 +503,21 @@ await group('Save or share', async () => {
   await dialog.getByLabel('Name for this design').fill('Test moxon');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   check('a saved design shows in the list', await dialog.getByText('Test moxon', { exact: true }).isVisible());
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // Every digit of the frequency has to survive the trip.
+  await page.getByLabel('Frequency, MHz').fill('14.251234567');
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Save or share' }).click();
+  check('the link keeps every digit of the frequency', (await dialog.getByLabel('Link to this design').inputValue()).includes('f=14.251234567'));
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // A sweep that ends before it starts can't go in a link, so the box has to say so.
+  check('nothing about the sweep when it\'s fine', (await dialog.getByText('Your SWR sweep').count()) === 0);
+  await page.getByRole('tab', { name: 'SWR', exact: true }).click();
+  await page.getByLabel('Start, MHz').fill('16');
+  await page.getByRole('button', { name: 'Save or share' }).click();
+  check('a backwards sweep is called out before you share it', await dialog.getByText('it can\'t be kept').isVisible() && await dialog.getByText('except for the SWR range').isVisible());
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Someone else opening the link sees the same antenna.

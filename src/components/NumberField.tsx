@@ -3,8 +3,12 @@
 // While you type "14.2" the box passes through "", "1" and "14.". The old program
 // sent every one of those to the solver and crashed on the empty one. This box keeps
 // your raw typing to itself and only reports numbers inside the allowed range.
+//
+// One catch: typing 38 where 30 is the most passes through 3, which is allowed. So if you
+// leave the box on a number that isn't, it goes back to what it was before you started,
+// not to whatever your typing passed through.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface NumberFieldProps {
   label: string;
@@ -19,6 +23,7 @@ interface NumberFieldProps {
 export function NumberField({ label, value, min, max, step = 1, whole = false, onChange }: NumberFieldProps) {
   // draft = what is being typed right now, or null when nobody is typing.
   const [draft, setDraft] = useState<string | null>(null);
+  const atStart = useRef(value); // the value when you clicked into the box
 
   const isValid = (n: number) => Number.isFinite(n) && n >= min && n <= max && (!whole || Number.isInteger(n));
   const draftIsBad = draft !== null && !isValid(parseFloat(draft));
@@ -31,7 +36,7 @@ export function NumberField({ label, value, min, max, step = 1, whole = false, o
         min={min}
         max={max}
         step={step}
-        value={draft ?? String(Number(value.toFixed(4)))}
+        value={draft ?? String(Number(value.toPrecision(8)))} // enough digits for 0.00017 as well as 14.0625
         title={`${min} to ${max}`}
         aria-invalid={draftIsBad}
         onChange={event => {
@@ -39,7 +44,11 @@ export function NumberField({ label, value, min, max, step = 1, whole = false, o
           const n = parseFloat(event.target.value);
           if (isValid(n)) onChange(n);
         }}
-        onBlur={() => setDraft(null)} // leaving the box shows the last good value
+        onFocus={() => { atStart.current = value; }}
+        onBlur={() => {
+          if (draftIsBad && value !== atStart.current) onChange(atStart.current);
+          setDraft(null);
+        }}
         className={`field ${draftIsBad ? 'field-bad' : ''}`}
       />
     </label>
@@ -65,6 +74,7 @@ interface NumberBoxProps {
  */
 export function NumberBox({ label, value, min, max, digits, unit, snap, onChange }: NumberBoxProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const atStart = useRef(value); // the value when you clicked into the box
   const tidy = (n: number) => (snap ? Math.round(n / snap) * snap : n);
   const isValid = (n: number) => Number.isFinite(n) && tidy(n) >= min - 1e-9 && tidy(n) <= max + 1e-9;
   const draftIsBad = draft !== null && !isValid(parseFloat(draft));
@@ -86,7 +96,11 @@ export function NumberBox({ label, value, min, max, digits, unit, snap, onChange
           const n = parseFloat(event.target.value);
           if (isValid(n)) onChange(tidy(n));
         }}
-        onBlur={() => setDraft(null)}
+        onFocus={() => { atStart.current = value; }}
+        onBlur={() => {
+          if (draftIsBad && value !== atStart.current) onChange(atStart.current);
+          setDraft(null);
+        }}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
         className={`h-8 w-[4.5rem] rounded border bg-field px-1.5 text-right font-medium text-ink [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${draftIsBad ? 'border-bad' : 'border-line'}`}
       />

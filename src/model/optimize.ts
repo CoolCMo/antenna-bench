@@ -19,6 +19,7 @@
 
 import { findPeak, frontToBack, swr } from './analysis';
 import type { Param, ParamValues, Template } from './recipe';
+import { shownParams } from './recipe';
 import type { Impedance, PointResult } from '../types';
 
 export interface SearchOptions {
@@ -105,7 +106,7 @@ export const GOALS: { id: Goal; name: string; explain: string; beamsOnly?: boole
 
 /** Settings the tuner is able to change: anything with a sliding scale. */
 export function tunableParams(template: Template, params: ParamValues): Param[] {
-  return template.params.filter(p => p.kind !== 'choice' && p.kind !== 'count' && (p.showIf?.(params) ?? true));
+  return shownParams(template.params, params).filter(p => p.kind !== 'choice' && p.kind !== 'count');
 }
 
 /**

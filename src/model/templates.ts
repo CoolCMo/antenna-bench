@@ -178,7 +178,7 @@ const BASIC_TEMPLATES: Template[] = [
       list.add('Reflector', [-front, -half, z], [-front, half, z], { parasitic: true });
       list.add('Reflector tail L', [-front, -half, z], [-front + e, -half, z], { parasitic: true });
       list.add('Reflector tail R', [-front, half, z], [-front + e, half, z], { parasitic: true });
-      return { wires: list.wires, feed: feedCenter(driven), facts: [{ label: 'Width', meters: a }, { label: 'Front to back', meters: b + c + e }, { label: 'Tip gap', meters: c }] };
+      return { wires: list.wires, feed: feedCenter(driven), facts: [{ label: 'Width', meters: a }, { label: 'Front to back', meters: b + c + e }, { label: 'Tip gap', meters: c }, { label: 'Driven tail, each', meters: b }, { label: 'Reflector tail, each', meters: e }] };
     },
   },
   {

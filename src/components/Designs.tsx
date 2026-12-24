@@ -20,6 +20,7 @@ export function Designs({ design, onOpen }: DesignsProps) {
   const template = getTemplate(design.templateId);
   const suggestion = `${template.name.replace(/ \(.*\)/, '')}, ${design.frequencyMHz} MHz`;
   const text = designToText(design);
+  const badRange = design.sweepTo <= design.sweepFrom; // textToDesign() turns these down
   const link = `${location.origin}${location.pathname}#${text}`;
 
   const open = () => {
@@ -63,7 +64,8 @@ export function Designs({ design, onOpen }: DesignsProps) {
         <div className="space-y-4">
           <section className="space-y-2">
             <h2 className="text-lg font-semibold">Share this design</h2>
-            <p>The link holds the whole antenna. Anyone who opens it sees exactly what you see.</p>
+            <p>The link holds the whole antenna. Anyone who opens it sees exactly what you see{badRange ? ', except for the SWR range' : ''}.</p>
+            {badRange && <p className="rounded-md bg-warn-back p-3 text-warn">Your SWR sweep stops at {design.sweepTo} MHz but starts at {design.sweepFrom}, so it can't be kept. The link, and anything you save here, will use 3% either side of {design.frequencyMHz} MHz instead. To keep your own range, fix it in the SWR tab first.</p>}
             <div className="flex gap-2">
               <input ref={linkField} readOnly aria-label="Link to this design" value={link} onFocus={e => e.target.select()} className="field min-w-0 flex-1" />
               <button className="btn btn-primary shrink-0" onClick={copy}>Copy link</button>

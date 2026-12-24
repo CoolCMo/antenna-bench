@@ -26,7 +26,7 @@ import { Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern, Wire } from '../types';
-import { aimCamera, antennaParts, COLORS, FIELD_OF_VIEW, groundSquares, measure, patternShape, shouldAim, toScene, type Point3, type View } from '../view/scene';
+import { aimCamera, antennaParts, COLORS, FIELD_OF_VIEW, groundSquares, measure, patternShape, shouldAim, type Aimed, toScene, type Point3, type View } from '../view/scene';
 import { PictureCaption, type PictureProps } from './PictureCaption';
 
 // ---------------------------------------------------------------------------
@@ -126,14 +126,14 @@ function FitCamera({ view, fitKey }: { view: View; fitKey: string }) {
   const invalidate = useThree(state => state.invalidate);
 
   // What the camera was last aimed at. A ref remembers a value between redraws.
-  const aimed = useRef({ key: '', radius: 0 });
+  const aimed = useRef<Aimed>({ key: '', radius: 0, feed: [0, 0, 0] });
   const key = `${fitKey} ${size.width} ${size.height}`;
 
   useEffect(() => {
     if (!controls || !(camera instanceof THREE.PerspectiveCamera)) return;
 
-    if (!shouldAim(aimed.current, key, view.radius)) return;
-    aimed.current = { key, radius: view.radius };
+    if (!shouldAim(aimed.current, key, view)) return;
+    aimed.current = { key, radius: view.radius, feed: view.feed };
 
     const { target, direction, distance } = aimCamera(view, size.width / size.height);
     camera.position.set(...target).addScaledVector(new THREE.Vector3(...direction), distance);

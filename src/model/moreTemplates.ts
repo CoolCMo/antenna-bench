@@ -119,9 +119,9 @@ export const MORE_TEMPLATES: Template[] = [
       heightParam(10.5),
       scaleParam('length', 'Longest dipole, scale'),
       choice('second', 'Add a band', FAN_CHOICES, FAN_CHOICES.indexOf('10 m')),
-      { ...scaleParam('length2', 'Its length, scale'), showIf: p => p.second > 0 },
+      { ...scaleParam('length2', 'Second dipole, scale'), showIf: p => p.second > 0, nameIt: p => `${FAN_CHOICES[p.second]} dipole, scale` },
       choice('third', 'Add another band', FAN_CHOICES),
-      { ...scaleParam('length3', 'Its length, scale'), showIf: p => p.third > 0 },
+      { ...scaleParam('length3', 'Third dipole, scale'), showIf: p => p.third > 0, nameIt: p => `${FAN_CHOICES[p.third]} dipole, scale` },
       { key: 'spread', label: 'Space between the wires', kind: 'length', min: 0.1, max: 1.5, step: 0.05, start: 0.3 },
     ],
     build: (p, ctx) => {
@@ -186,7 +186,7 @@ export const MORE_TEMPLATES: Template[] = [
       const notes: Check[] = [];
       const facts: Fact[] = [];
       const above = BANDS.filter(b => b.mhz > ctx.frequencyMHz * 1.1 && b.mhz < 60).slice(0, p.bands);
-      if (above.length < p.bands) notes.push({ level: 'ok', text: above.length === 0 ? 'There are no higher bands to add from here, so this is a cobweb for one band.' : `Only ${above.length} higher band${above.length > 1 ? 's' : ''} could be added from here.` });
+      if (above.length < p.bands) notes.push({ level: 'warn', text: `You asked for ${p.bands + 1} bands, but ${above.length === 0 ? 'there are no higher ones to add from here, so this is a cobweb for one band' : `only ${above.length} higher one${above.length > 1 ? 's' : ''} can be added from here, so this is a cobweb for ${above.length + 1}`}. Start from a lower band to get more.` });
       const bands = [ctx.frequencyMHz, ...above.map(b => b.mhz)];
       const names = ['Biggest', ...above.map(b => b.name)];
       const highest = bands[bands.length - 1];
@@ -318,7 +318,7 @@ export const MORE_TEMPLATES: Template[] = [
         { level: 'ok', text: 'The feedpoint marks the capacitor. The coax goes to a separate small loop, about a fifth as wide, at the opposite side.' },
         { level: 'warn', text: 'The SWR chart is for one setting of the capacitor. A real one has to be retuned each time you move more than a few kilohertz. The capacitor sees thousands of volts, so keep hands away from it.' },
       ];
-      if (ctx.metalRadius < 0.004) notes.push({ level: 'warn', text: 'Thin wire wastes most of the power in a loop this small. Under "Wire or pipe", pick copper pipe and watch the heat drop.' });
+      if (ctx.metalRadius < 0.004) notes.push({ level: 'warn', text: 'Thin wire wastes most of the power in a loop this small. Under "Made of", pick copper pipe and watch the heat drop.' });
       return {
         wires: list.wires,
         feed,

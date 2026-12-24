@@ -21,6 +21,12 @@ export interface Param {
   start: number;
   options?: string[]; // for a 'choice'
   showIf?: (p: ParamValues) => boolean; // hide the control when it has no effect
+  nameIt?: (p: ParamValues) => string; // a better label, when it depends on the other settings
+}
+
+/** The settings that matter right now, with their labels filled in. */
+export function shownParams(params: Param[], values: ParamValues): Param[] {
+  return params.filter(p => p.showIf?.(values) ?? true).map(p => (p.nameIt ? { ...p, label: p.nameIt(values) } : p));
 }
 
 /** A setting's value as text, such as "10.5 m" or "× 1.000". */

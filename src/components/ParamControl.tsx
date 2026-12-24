@@ -42,7 +42,7 @@ export function ParamControl({ param, value, units, onChange }: ParamControlProp
 
   // What goes after the typing box, and how many decimals it shows.
   const unit = { length: lengthUnit(units), degrees: '°', percent: '%', scale: '×', waves: 'λ', ohms: 'Ω' }[param.kind as string] ?? '';
-  const digits = param.kind === 'scale' ? 3 : param.kind === 'waves' ? 2 : isLength ? (units === 'imperial' ? 1 : 2) : 0;
+  const digits = param.kind === 'scale' ? 3 : param.kind === 'waves' ? 2 : isLength ? (units === 'imperial' ? 1 : 2) : (String(param.step).split('.')[1] ?? '').length; // as many as its step has: 0.01 needs 2
   const id = `slider-${param.key}`;
 
   return (

@@ -14,6 +14,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AntennaModel, Check, Impedance, PointResult, SweepPoint } from './types';
+import { shownParams } from './model/recipe';
 import { aimAdvice } from './model/advice';
 import { checkModel, checkPowerBalance, describeMatching, designMatching, findPeak, frontToBack, gainAt, lineSide, swr, wireLength } from './model/analysis';
 import { BANDS } from './model/bands';
@@ -284,7 +285,7 @@ export default function App() {
   const where = BANDS.find(b => b.mhz === frequencyMHz)?.name ?? `${frequencyMHz} MHz`;
 
   // Settings you would trim with wire cutters fold away. The rest stay in view.
-  const shown = template.params.filter(p => p.showIf?.(params) ?? true);
+  const shown = shownParams(template.params, params);
   const mainParams = shown.filter(p => p.kind !== 'scale');
   const fineParams = shown.filter(p => p.kind === 'scale');
   const adjusted = fineParams.filter(p => params[p.key] !== p.start).length;
@@ -444,6 +445,7 @@ export default function App() {
             sweepTo={sweepTo}
             units={units}
             blocked={blocked}
+            basis={JSON.stringify({ frequencyMHz, groundId, soil, conductorId, measuredVf, segments, sweepFrom, sweepTo })}
             buildWith={p => buildWith(p).model}
             onResult={p => change({ params: p })}
           />

@@ -196,7 +196,10 @@ export function checkModel(model: AntennaModel): Check[] {
       checks.push({ level: 'warn', text: `${name} is extremely close to the ground (under 0.001 λ). Results may be off.` });
     }
     if (segment > wl * 0.1) {
-      checks.push({ level: 'warn', text: `${name}: segments are longer than 0.1 λ. Increase segments.` });
+      // A segment also has to be longer than the wire is thick. When that's what limits it, more
+      // segments can't help.
+      const tooThick = wireLength(w) / (w.segments + 2) < w.radius * 2.5;
+      checks.push({ level: 'warn', text: `${name}: segments are longer than 0.1 λ${tooThick ? ', and it\'s too thick for shorter ones. Use something thinner, or a lower frequency.' : '. Increase segments.'}` });
     }
     if (segment < w.radius * 2) {
       checks.push({ level: 'warn', text: `${name}: segments are under twice its radius. Use fewer segments or something thinner.` });

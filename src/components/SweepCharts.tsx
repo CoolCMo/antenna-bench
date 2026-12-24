@@ -26,7 +26,7 @@ interface Line {
 }
 
 /** One chart with any number of lines that share a vertical scale. */
-function Chart({ mhz, lines, low, high, ticks, marker }: { mhz: number[]; lines: Line[]; low: number; high: number; ticks: number[]; marker: number }) {
+function Chart({ mhz, lines, low, high, ticks, marker, topLabel }: { mhz: number[]; lines: Line[]; low: number; high: number; ticks: number[]; marker: number; topLabel?: string }) {
   const first = mhz[0];
   const last = mhz[mhz.length - 1];
   // These two functions turn a frequency or a value into a place on the picture.
@@ -42,7 +42,7 @@ function Chart({ mhz, lines, low, high, ticks, marker }: { mhz: number[]; lines:
       {ticks.map(t => (
         <g key={t}>
           <line x1={EDGE.left} x2={W - EDGE.right} y1={y(t)} y2={y(t)} className="stroke-ring" opacity={0.7} />
-          <text x={EDGE.left - 4} y={y(t) + 3} textAnchor="end" className="plot-label">{t}</text>
+          <text x={EDGE.left - 4} y={y(t) + 3} textAnchor="end" className="plot-label">{t === high ? topLabel ?? t : t}</text>
         </g>
       ))}
       {marker >= first && marker <= last && (
@@ -73,6 +73,25 @@ function niceStep(range: number): number {
   return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
 }
 
+/** The spread, best to worst, that counts as a real dip. Under 5% it's as likely to be noise. */
+const REAL_DIP = 1.05;
+
+/**
+ * How your measured curve compares with the model's. Both need a real low point inside the
+ * sweep first. A flat line hasn't got one, and if the lowest spot is at the very edge, the true
+ * low point is probably past it. Either way we can't tell whether the wire is long or short.
+ */
+function compareLows(real: { mhz: number[]; swr: number[] }, model: { mhz: number[]; swr: number[] }): string {
+  const lowest = (c: typeof real) => c.swr.indexOf(Math.min(...c.swr));
+  const flat = (c: typeof real) => Math.max(...c.swr) / Math.min(...c.swr) < REAL_DIP;
+  const atEdge = (c: typeof real) => lowest(c) === 0 || lowest(c) === c.swr.length - 1;
+  const [r, m] = [lowest(real), lowest(model)];
+  const best = `Yours: best ${real.swr[r].toFixed(2)}`;
+  if (flat(real)) return `${best}, and about the same all the way across. With no low point, it can't say whether the antenna is long or short.`;
+  if (atEdge(real) || flat(model) || atEdge(model)) return `${best} at ${real.mhz[r].toFixed(3)} MHz. To see whether it's long or short, use a wider sweep, with both low points well inside it.`;
+  return `${best} at ${real.mhz[r].toFixed(3)} MHz, ${describeShift(real.mhz[r] - model.mhz[m])}`;
+}
+
 /** How far a real antenna landed from its model, and what to do about it. */
 function describeShift(shiftMHz: number): string {
   const kHz = Math.round(Math.abs(shiftMHz) * 1000);
@@ -83,14 +102,29 @@ function describeShift(shiftMHz: number): string {
 /** SWR against frequency by itself, for the Pattern tab. */
 export function SwrChart({ points, toLine, markerMHz }: Pick<SweepChartsProps, 'points' | 'toLine' | 'markerMHz'>) {
   const ratios = points.map(p => swr(toLine(p.impedance, p.frequencyMHz)));
-  const { top, ticks } = swrScale(ratios);
-  return <Chart mhz={points.map(p => p.frequencyMHz)} lines={[{ color: 'stroke-signal', values: ratios }]} low={1} high={top} ticks={ticks} marker={markerMHz} />;
+  const { top, ticks, topLabel } = swrScale(ratios);
+  return (
+    <>
+      <Chart mhz={points.map(p => p.frequencyMHz)} lines={[{ color: 'stroke-signal', values: ratios }]} low={1} high={top} ticks={ticks} marker={markerMHz} topLabel={topLabel} />
+      <OffTheTop ratios={ratios} />
+    </>
+  );
+}
+
+/** SWR charts stop here. Past 10 it makes no practical difference, and the useful part would be squashed flat. */
+const SWR_TOP = 10;
+
+/** Says so when some of the curve is above the top of the chart, where it's drawn flat. */
+function OffTheTop({ ratios }: { ratios: number[] }) {
+  const over = ratios.filter(r => r > SWR_TOP).length;
+  if (over === 0) return null;
+  return <p className="text-mute">{over === ratios.length ? `The SWR is above ${SWR_TOP} everywhere in this range, off the top of the chart.` : `Where the line runs along the top, the SWR is above ${SWR_TOP}.`}</p>;
 }
 
 /** The top of an SWR chart, from 3 to 10, and the figures to print up its side. */
-function swrScale(ratios: number[]): { top: number; ticks: number[] } {
-  const top = Math.min(10, Math.max(3, Math.ceil(Math.max(...ratios))));
-  return { top, ticks: top <= 5 ? Array.from({ length: top }, (_, i) => i + 1) : [1, 2, 3, 5, top].filter((t, i, all) => all.indexOf(t) === i) };
+function swrScale(ratios: number[]): { top: number; ticks: number[]; topLabel?: string } {
+  const top = Math.min(SWR_TOP, Math.max(3, Math.ceil(Math.max(...ratios))));
+  return { top, topLabel: ratios.some(r => r > SWR_TOP) ? `${SWR_TOP}+` : undefined, ticks: top <= 5 ? Array.from({ length: top }, (_, i) => i + 1) : [1, 2, 3, 5, top].filter((t, i, all) => all.indexOf(t) === i) };
 }
 
 export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: SweepChartsProps) {
@@ -106,10 +140,9 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
   const realSwr = real.map(p => swr(p.impedance));
   const realR = real.map(p => p.impedance.R);
   const realX = real.map(p => p.impedance.X);
-  const realBest = realSwr.length > 0 ? realSwr.indexOf(Math.min(...realSwr)) : -1;
 
   const best = ratios.indexOf(Math.min(...ratios));
-  const { top, ticks: swrTicks } = swrScale([...ratios, ...realSwr]);
+  const { top, ticks: swrTicks, topLabel } = swrScale([...ratios, ...realSwr]);
 
   // Width of the stretch around the best point that stays under 2:1.
   let from = best;
@@ -139,7 +172,8 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
           <h3 className="heading">SWR (50 Ω)</h3>
           <span className="text-mute">Best {ratios[best].toFixed(2)} at {mhz[best].toFixed(3)} MHz</span>
         </div>
-        <Chart mhz={mhz} lines={[{ color: 'stroke-signal', values: ratios }, ...(real.length > 1 ? [{ color: 'stroke-ink', values: realSwr, mhz: realMhz, dashed: true }] : [])]} low={1} high={top} ticks={swrTicks} marker={markerMHz} />
+        <Chart mhz={mhz} lines={[{ color: 'stroke-signal', values: ratios }, ...(real.length > 1 ? [{ color: 'stroke-ink', values: realSwr, mhz: realMhz, dashed: true }] : [])]} low={1} high={top} ticks={swrTicks} marker={markerMHz} topLabel={topLabel} />
+        <OffTheTop ratios={ratios} />
         <p className="text-mute">
           {ratios[best] > 2
             ? 'SWR never drops below 2:1 in this range.'
@@ -147,10 +181,14 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
         </p>
         {real.length > 1 && (
           <p className="text-ink">
-            Yours: best {realSwr[realBest].toFixed(2)} at {realMhz[realBest].toFixed(3)} MHz, {describeShift(realMhz[realBest] - mhz[best])}
+            {compareLows({ mhz: realMhz, swr: realSwr }, { mhz, swr: ratios })}
           </p>
         )}
-        {measured.length > 0 && real.length < 2 && <p className="text-warn">Your measurement does not overlap this sweep. Press "Sweep the same range" below.</p>}
+        {measured.length > 0 && real.length < 2 && (
+          <p className="text-warn">
+            {real.length === 1 ? `Only one of your measured points is inside this sweep, at ${realMhz[0].toFixed(3)} MHz, and a line needs two.` : 'None of your measured points are inside this sweep.'} Press "Sweep the same range" below.
+          </p>
+        )}
       </section>
 
       <section className="panel">
@@ -175,7 +213,7 @@ export function SweepCharts({ points, toLine, matchedBy, markerMHz, measured }: 
       <section className="panel">
         <h3 className="heading mb-1">Smith chart</h3>
         <SmithChart model={atLine} measured={real.map(p => p.impedance)} marker={marker} />
-        <p className="text-mute">The center is a perfect match, and the green dashes are 2:1. The line runs from {mhz[0].toFixed(2)} to {mhz[mhz.length - 1].toFixed(2)} MHz. The amber dot is {markerMHz} MHz.</p>
+        <p className="text-mute">The center is a perfect match, and the green dashes are 2:1. The line runs from {mhz[0].toFixed(2)} to {mhz[mhz.length - 1].toFixed(2)} MHz. {marker ? `The amber dot is ${markerMHz} MHz.` : `Your ${markerMHz} MHz is outside this sweep, so it isn't marked.`}</p>
       </section>
     </div>
   );
