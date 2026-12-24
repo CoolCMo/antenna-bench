@@ -25,14 +25,35 @@
         try { saved = localStorage.getItem('theme'); } catch (e) { /* not allowed; use the computer's setting */ }
         var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.scripts = 'on'; // see the style just below
       })();
     </script>
+    <style>#intro{max-width:40rem;margin:0 auto;padding:2rem 1.25rem;line-height:1.6}#intro h1{font-size:1.5rem;font-weight:600}#intro p,#intro ul{margin:.75rem 0}#intro ul{padding-left:1.25rem;list-style:outside}#intro a{text-decoration:underline}[data-scripts] #intro{animation:0s 4s backwards show-intro}@keyframes show-intro{0%{visibility:hidden}}</style>
     <title>Antenna Bench: NEC-2 antenna modeler</title>
-    <script type="module" crossorigin src="/antenna-bench/assets/index-BvUb-Pgt.js"></script>
-    <link rel="stylesheet" crossorigin href="/antenna-bench/assets/index-DX7aWXAQ.css">
+    <script type="module" crossorigin src="/antenna-bench/assets/index-C02AxKg0.js"></script>
+    <link rel="stylesheet" crossorigin href="/antenna-bench/assets/index-CCyyonXp.css">
   </head>
   <body>
     <!-- React draws the whole program inside this box. See src/main.tsx. -->
-    <div id="root"></div>
+    <div id="root">
+      <!-- Plain words for anything that reads this page without running it: search engines, AI
+           tools, and browsers with scripts turned off. React clears this out when it starts. -->
+      <div id="intro">
+        <h1>Antenna Bench</h1>
+        <p>A free antenna modeler for ham radio, by QSL | Design Foundry. Pick an antenna, set its band and height, and see how it should perform. The math is done by NEC-2, a well-known antenna modeling engine, right in your browser. There's nothing to install, and nothing you design is uploaded.</p>
+        <ul>
+          <li>18 built-in designs, including dipoles, verticals, loops, beams and a rhombic</li>
+          <li>SWR, gain, takeoff angle and feedpoint impedance</li>
+          <li>Radiation patterns in 3D, from above and from the side</li>
+          <li>SWR charts, a Smith chart, a cut list, and a tuner that adjusts the antenna for you</li>
+          <li>Calculators for matching, coax loss and ferrite chokes</li>
+          <li>Printed reports, and .NEC files that open in EZNEC and 4nec2</li>
+        </ul>
+        <p>A model is a starting point. Expect to trim the real antenna, and keep it well away from power lines.</p>
+        <p><strong>If you're still reading this, the program hasn't started.</strong> It needs JavaScript. Turn that on if it's off, and then reload the page.</p>
+        <p><a href="https://great-circle-visualizer.christophercmoore.workers.dev/">Great Circle Azimuth and Beam Width Visualizer</a> &middot; <a href="https://github.com/CoolCMo/antenna-bench">Source code</a></p>
+        <p>&copy; 2026 Christopher C. Moore. Questions: qsldesignfoundry@gmail.com</p>
+      </div>
+    </div>
   </body>
 </html>
