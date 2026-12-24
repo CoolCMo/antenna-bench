@@ -119,6 +119,32 @@ await group('Opening the page (desktop, light colors)', async () => {
   await page.context().close();
 });
 
+await group('Before the program starts, or without scripts', async () => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(site.url);
+  const words = await page.locator('body').innerText();
+  check('with scripts off, the page still says what it is', words.includes('free antenna modeler') && words.includes('NEC-2'), words.slice(0, 200));
+  check('...and how to get it going', words.includes('It needs JavaScript'));
+  await context.close();
+
+  // With scripts on but the program held back, the introduction waits 4 seconds before showing.
+  const slow = await (await browser.newContext()).newPage();
+  await slow.route(/\/assets\/index-.*\.js/, () => {}); // never answer
+  await slow.goto(site.url, { waitUntil: 'commit' });
+  await slow.locator('#intro').waitFor({ state: 'attached' });
+  check('the introduction doesn\'t flash by while the program loads', !(await slow.locator('#intro h1').isVisible()));
+  await slow.waitForTimeout(5000);
+  check('...but it shows if the program never starts', await slow.locator('#intro h1').isVisible());
+  await slow.context().close();
+
+  const { page: running, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
+  await waitForSolve(running);
+  check('the introduction is gone once the program is running', (await running.locator('#intro').count()) === 0);
+  allErrors.push(...errors);
+  await running.context().close();
+});
+
 await group('Every built-in design solves', async () => {
   const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
   await waitForSolve(page);
@@ -240,6 +266,10 @@ await group('The tabs on the right', async () => {
     await page.getByText(shows, { exact: true }).first().waitFor({ timeout: 60_000 }).catch(() => {});
     check(`the ${tab} tab shows "${shows}"`, await page.getByText(shows, { exact: true }).first().isVisible());
   }
+  await page.getByRole('tab', { name: 'Checks', exact: true }).click();
+  check('the Checks tab says to expect trimming', await page.getByText('Passing these checks means').isVisible());
+  await page.getByRole('tab', { name: 'Pattern', exact: true }).click();
+  check('the view from above says its angles aren\'t compass headings', await page.getByText('These aren\'t compass headings').isVisible());
   await page.getByRole('tab', { name: 'SWR', exact: true }).click();
   await page.getByRole('img', { name: 'Chart against frequency' }).first().waitFor({ timeout: 60_000 }).catch(() => {});
   check('the SWR tab draws its chart', (await page.getByRole('img', { name: 'Chart against frequency' }).count()) > 0);

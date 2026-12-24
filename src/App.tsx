@@ -534,6 +534,8 @@ export default function App() {
                     <NumberBox label="Elevation, typed" value={azimuthElevation} min={0} max={90} digits={0} unit="°" snap={ground === 'free' ? 2 : 1} onChange={setAzimuthCut} />
                   </div>
                   <PolarPlot pattern={result.pattern} peakGain={peak.gain} kind="azimuth" slice={azimuthElevation} overGround={ground !== 'free'} />
+                  {/* NEC counts angles the opposite way from a compass, so say so where it matters. */}
+                  <p className="mt-1 text-sm text-mute">These aren't compass headings. NEC counts angles counterclockwise from forward, so 90° is to the left.</p>
                 </section>
                 <section className="panel">
                   <h2 className="heading"><Tip text={TIPS.side}>From the side</Tip></h2>
@@ -627,6 +629,7 @@ export default function App() {
                     <Row label="Radiated">{(ground === 'real' ? result.radiatedPct : result.efficiencyPct).toFixed(1)}%</Row>
                   </section>
                 )}
+                <p className="text-sm text-mute">Passing these checks means the math is sound, not that the real antenna will match it exactly. Nearby trees, buildings and wires aren't in the model, so expect to trim.</p>
                 <p className="text-sm text-mute">
                   {ground === 'real'
                     ? 'To run the average gain test, switch the ground to free space or perfect.'

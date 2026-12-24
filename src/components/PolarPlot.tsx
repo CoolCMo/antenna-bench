@@ -10,7 +10,7 @@ interface PolarPlotProps {
   pattern: Pattern;
   peakGain: number; // the outer ring
   kind: 'azimuth' | 'elevation';
-  slice: number; // azimuth plot: elevation of the cut. Elevation plot: compass angle.
+  slice: number; // azimuth plot: elevation of the cut. Elevation plot: which way the cut faces, counted like NEC (counterclockwise).
   overGround: boolean;
 }
 
