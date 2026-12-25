@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { version } from '../../package.json';
 import { Feedback } from './Feedback';
 import { FooterBar, barItem } from './FooterBar';
+import { Privacy } from './Privacy';
 
 const SOURCE = 'https://github.com/CoolCMo/antenna-bench';
 const SIBLING = 'https://azimuth.qdflabs.com/';
@@ -29,6 +30,7 @@ export function About() {
       <a className={barItem} href={HOME} target="_blank" rel="noreferrer">QDF Labs</a>
       {/* The address of the page holds the whole design, so a link is all it takes to show us. */}
       <Feedback className={barItem} subject={`Antenna Bench ${version}`} detailsLabel="Include a link to my design" details={() => (location.hash.length > 1 ? location.href : null)} />
+      <Privacy />
       <button className={barItem} onClick={() => box.current?.showModal()}>About &amp; license</button>
 
       {/* <dialog> is the browser's own pop-up box. It handles the Esc key for us. */}

@@ -115,6 +115,12 @@ await group('Opening the page (desktop, light colors)', async () => {
   check('the footer links to Ko-fi', (await footer.locator('a[href*="ko-fi.com/qsldesignfoundry"]').count()) > 0);
   check('the footer links to the Azimuth Visualizer', (await footer.locator('a[href*="azimuth.qdflabs.com"]').count()) > 0);
   check('the footer links to What Antenna Fits', (await footer.locator('a[href*="fits.qdflabs.com"]').count()) > 0);
+  await footer.getByRole('button', { name: 'Privacy' }).click();
+  const privacy = page.getByRole('dialog', { name: 'Privacy' });
+  check('the Privacy box says that visits are counted', (await privacy.innerText()).includes('We count visits using Cloudflare'));
+  await privacy.getByRole('button', { name: 'Close' }).click();
+  check('the Privacy box closes', !(await privacy.isVisible()));
+
   allErrors.push(...errors);
   await page.context().close();
 });
