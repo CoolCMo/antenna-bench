@@ -79,7 +79,7 @@ function rateSwr(ratio: number): string {
 const TIPS = {
   swr: (
     <>
-      <p>How well the antenna suits your radio and 50-ohm coax. Lower is better, and 1 is perfect.</p>
+      <p>SWR is short for standing wave ratio. It tells you how well the antenna suits your radio and 50-ohm coax. Lower is better, and 1 is perfect.</p>
       <p>Up to 1.5 is good, and 2 is fine. Above that, many radios cut their power to protect themselves, so you'd use a tuner.</p>
     </>
   ),
