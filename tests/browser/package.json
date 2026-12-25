@@ -2,9 +2,11 @@
   "name": "antenna-bench-browser-tests",
   "private": true,
   "type": "module",
-  "description": "Opens Antenna Bench in Google Chrome and checks it the way a person would use it.",
+  "description": "Opens Antenna Bench in Chrome, Edge, Firefox and WebKit and checks it the way a person would use it.",
   "scripts": {
-    "test": "node run.mjs"
+    "test": "node run.mjs",
+    "test:all": "node all.mjs",
+    "browsers": "playwright-core install firefox webkit"
   },
   "devDependencies": {
     "playwright-core": "1.66.1"

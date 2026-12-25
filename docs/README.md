@@ -96,18 +96,24 @@ npm run deploy    # updates the live site
 ## Checking it in a real browser
 
 `npm test` checks the antenna math. The browser tests in `tests/browser` open the built site in
-Google Chrome, without a window, and use it the way a person would: every design, the tuner, the
+Chrome, Edge, Firefox or WebKit, without a window, and use it the way a person would: every design, the tuner, the
 tabs, settings, sharing, printing, phone widths, and light and dark colors. In PowerShell:
 
 ```powershell
 npm run build
 cd tests\browser
-npm ci           # the first time only: gets Playwright, which drives your own Chrome
-npm test         # about a minute; every line says PASS or FAIL
+npm ci           # the first time only: gets Playwright, which drives the browsers
+npm test         # Chrome only, a minute or two; every line says PASS or FAIL
+npm run browsers # the first time only: gets Firefox and WebKit, a few hundred MB
+npm run test:all # Chrome, Edge, Firefox and WebKit, one after another
 node run.mjs https://coolcmo.github.io/antenna-bench/   # the live site instead
 ```
 
-`tests/browser/harness.mjs` is the same in all three QDF tools. Change one, change all three.
+Chrome and Edge are the copies already on your computer. WebKit is the engine inside Safari. It's the
+closest thing to Safari that Windows can run, but it isn't Safari itself, so a check on a real Mac or
+iPhone is still worth asking a tester for. To run just one browser, name it: `node run.mjs firefox`.
+
+`harness.mjs` and `all.mjs` in `tests/browser` are the same in all three QDF tools. Change one, change all three.
 
 ## Finding your way around the code
 

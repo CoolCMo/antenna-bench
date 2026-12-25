@@ -3,9 +3,13 @@
 // HOW TO RUN (PowerShell, from the antenna-bench folder)
 //   npm run build                  build the site into dist\ first
 //   cd tests\browser
-//   npm ci                         once, to get Playwright (about 10 MB; it uses your own Chrome)
-//   npm test                       test the build in dist\
-//   node run.mjs https://bench.qdflabs.com/    test the live site instead
+//   npm ci                         once, to get Playwright (about 10 MB)
+//   npm run browsers               once, to get Firefox and WebKit (a few hundred MB)
+//   npm test                       test the build in dist\ in Chrome
+//   npm run test:all               the same in Chrome, Edge, Firefox and WebKit, one by one
+//   node run.mjs firefox           just one browser: chrome, edge, firefox or webkit
+//   node run.mjs https://bench.qdflabs.com/    test the live site
+//   (Chrome and Edge are the copies already on your computer. WebKit is the engine in Safari.)
 //
 // PROGRAM FLOW
 //   Each group() below opens a fresh tab, does what a person would do, and check()s what
@@ -16,7 +20,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  addressFromCommandLine, bodyColors, check, finish, fitsWidth, group, openBrowser, openPage, projectFolder, section, serve,
+  addressFromCommandLine, appears, bodyColors, browserKey, check, disappears, finish, fitsWidth, group, openBrowser, openPage, projectFolder, section, serve,
 } from './harness.mjs';
 
 const project = projectFolder(import.meta.url);
@@ -136,7 +140,9 @@ await group('Before the program starts, or without scripts', async () => {
 
   // With scripts on but the program held back, the introduction waits 4 seconds before showing.
   const slow = await (await browser.newContext()).newPage();
-  await slow.route(/\/assets\/index-.*\.js/, () => {}); // never answer
+  // Most browsers: never answer. WebKit holds back the 4-second timer for as long as a script
+  // is still on its way, so there the download fails instead of hanging.
+  await slow.route(/\/assets\/index-.*\.js/, route => { if (browserKey === 'webkit') route.abort(); });
   await slow.goto(site.url, { waitUntil: 'commit' });
   await slow.locator('#intro').waitFor({ state: 'attached' });
   check('the introduction doesn\'t flash by while the program loads', !(await slow.locator('#intro h1').isVisible()));
@@ -371,7 +377,7 @@ await group('SWR charts at the edges', async () => {
   check('SWR above 10 is labeled "10+" and explained', await page.getByText('10+', { exact: true }).isVisible() && await page.getByText('The SWR is above 10 everywhere').isVisible());
 
   await page.getByLabel('Measurement file').setInputFiles({ name: 'three.s1p', mimeType: 'text/plain', buffer: Buffer.from('# kHz S MA R 75\n14000 0 0\n14150 0.2 0\n14350 0.4 180\n') });
-  check('a measurement outside the sweep says so', await page.getByText('None of your measured points are inside').isVisible());
+  check('a measurement outside the sweep says so', await appears(page.getByText('None of your measured points are inside')));
   const load = lines => page.getByLabel('Measurement file').setInputFiles({ name: 'mine.s1p', mimeType: 'text/plain', buffer: Buffer.from('# MHz S RI R 50\n' + lines.join('\n')) });
   await page.getByRole('button', { name: 'Remove' }).click();
   await load(['14.00 0 0', '14.15 0 0', '14.25 0 0', '14.35 0 0']);
@@ -401,14 +407,14 @@ await group('Changing the design while tuning', async () => {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
   await pick('20 m');
-  check('picking another band stops the tuning, and says so', await page.getByText('You changed the design, so the tuning stopped').isVisible());
+  check('picking another band stops the tuning, and says so', await appears(page.getByText('You changed the design, so the tuning stopped')));
   await page.waitForTimeout(8000);
   check('...and the old answer never lands on the new band', (await page.getByLabel('Length scale, typed').inputValue()) === '0.95', await page.getByLabel('Length scale, typed').inputValue());
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByText('Before', { exact: true }).waitFor({ timeout: 120_000 });
   check('tuning again works, and changes the length', (await page.getByLabel('Length scale, typed').inputValue()) !== '0.95');
   await pick('17 m');
-  check('results for the old band go away', (await page.getByText('Before', { exact: true }).count()) === 0);
+  check('results for the old band go away', await disappears(page.getByText('Before', { exact: true })));
 
   await antennaList(page).selectOption({ label: 'Fan Dipole (2 or 3 Bands)' });
   await page.getByLabel('Frequency, MHz').fill('7.1');
@@ -471,10 +477,13 @@ await group('Settings: units, colors, and the antenna picture', async () => {
 });
 
 await group('Losing 3D partway (old graphics drivers)', async () => {
-  const { page, errors } = await openPage(browser, site.url, { harmless: [...HARMLESS, /context lost/i, /WebGL/i] });
+  // The page is meant to notice the loss and log "WebGL stopped working". Firefox logs the same
+  // error as the single word "Error", so allow that too, in this group only.
+  const expected = browserKey === 'firefox' ? [/^Error$/] : [];
+  const { page, errors } = await openPage(browser, site.url, { harmless: [...HARMLESS, /context lost/i, /WebGL/i, ...expected] });
   await waitForSolve(page);
   await canvas3d(page).first().waitFor({ timeout: 20_000 });
-  // WEBGL_lose_context is a test switch built into Chrome: it makes the 3D picture act
+  // WEBGL_lose_context is a test switch built into browsers: it makes the 3D picture act
   // exactly as it does when a graphics driver crashes.
   const lost = await page.evaluate(() => {
     const canvas = document.querySelector('canvas:not([role="img"])');
@@ -483,7 +492,7 @@ await group('Losing 3D partway (old graphics drivers)', async () => {
     switcher?.loseContext();
     return Boolean(switcher);
   });
-  check('Chrome let the test pull the 3D picture away', lost);
+  check('the browser let the test pull the 3D picture away', lost);
   await page.waitForTimeout(4000); // the plain drawing should take over after 3 seconds
   check('the plain drawing takes over after 3D is lost', await page.getByRole('img', { name: 'Drawing of the antenna and its radiation pattern' }).isVisible());
   const note = page.getByText("Plain drawing: this browser's 3D graphics are off");
