@@ -20,7 +20,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  addressFromCommandLine, appears, bodyColors, browserKey, check, disappears, finish, fitsWidth, group, openBrowser, openPage, projectFolder, section, serve,
+  addressFromCommandLine, appears, bodyColors, browserKey, check, disappears, finish, fitsWidth, group, openBrowser, openPage, pause, projectFolder, section, serve,
 } from './harness.mjs';
 
 const project = projectFolder(import.meta.url);
@@ -107,7 +107,7 @@ await group('Opening the page (desktop, light colors)', async () => {
   check('there are 18 antennas to choose from', (await antennaList(page).locator('option').count()) === 18);
 
   // The 3D picture, or the plain drawing if this computer can't do 3D.
-  await page.waitForTimeout(2000);
+  await pause(page, 2000);
   const solid = await canvas3d(page).count();
   const flat = await page.getByRole('img', { name: 'Drawing of the antenna and its radiation pattern' }).count();
   check('an antenna picture is showing (3D or plain)', solid + flat > 0, `3D ${solid}, plain ${flat}`);
@@ -146,7 +146,7 @@ await group('Before the program starts, or without scripts', async () => {
   await slow.goto(site.url, { waitUntil: 'commit' });
   await slow.locator('#intro').waitFor({ state: 'attached' });
   check('the introduction doesn\'t flash by while the program loads', !(await slow.locator('#intro h1').isVisible()));
-  await slow.waitForTimeout(5000);
+  await pause(slow, 5000);
   check('...but it shows if the program never starts', await slow.locator('#intro h1').isVisible());
   await slow.context().close();
 
@@ -201,7 +201,7 @@ await group('Sliders and typing boxes', async () => {
   const target = Number((old + (max - old) * 0.25).toFixed(1)); // a quarter of the way to the top
   await firstBox.fill(String(target));
   await firstBox.press('Enter');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   await waitForSolve(page);
   const moved = Number(await sliders.first().inputValue());
   check(`typing in "${label}" moves its slider`, Math.abs(moved - old) > 1e-6, `slider ${old} -> ${moved}, typed ${target}`);
@@ -211,12 +211,12 @@ await group('Sliders and typing boxes', async () => {
   // A number outside the slider's range shouldn't break anything.
   await firstBox.fill(String(max * 10 + 100));
   await firstBox.press('Enter');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   const clamped = Number(await sliders.first().inputValue());
   check('a number past the end is held within the slider\'s range', clamped >= min && clamped <= max, `got ${clamped}, range ${min} to ${max}`);
   await firstBox.fill('');
   await firstBox.press('Enter');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   check('an emptied box leaves a sensible number in place', Number.isFinite(Number(await sliders.first().inputValue())) && (await firstBox.inputValue()) !== '');
 
   await page.getByRole('button', { name: 'Reset this antenna' }).click();
@@ -294,7 +294,7 @@ await group('The tabs on the right', async () => {
 await group('Number boxes keep what you typed', async () => {
   const { page, errors } = await openPage(browser, site.url, { harmless: HARMLESS });
   await waitForSolve(page);
-  const typeIn = async (box, text) => { await box.click(); await box.fill(''); await box.pressSequentially(text); await box.press('Tab'); await page.waitForTimeout(150); return box.inputValue(); };
+  const typeIn = async (box, text) => { await box.click(); await box.fill(''); await box.pressSequentially(text); await box.press('Tab'); await pause(page, 150); return box.inputValue(); };
 
   await antennaList(page).selectOption({ label: 'Small Magnetic Loop' });
   await waitForSolve(page);
@@ -320,10 +320,10 @@ await group('Number boxes keep what you typed', async () => {
   await dropdown(page, 'Ferrite').selectOption({ label: 'Mix 61 (best above 100 MHz)' });
   await page.getByLabel('Core size').selectOption('ft114');
   await page.getByLabel('Frequency, MHz').fill('7.1');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   check('the choke calculator doesn\'t ask for more turns than it takes', await page.getByText('over 30', { exact: true }).isVisible() && await page.getByText('More than 30 turns isn\'t practical').isVisible());
   await page.getByLabel('Frequency, MHz').fill('50.1');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   const choke = page.locator('details', { hasText: 'Ferrite choke' }).last();
   check('above the mix\'s last figure, the choke calculator gives no estimate', await choke.getByText('Our figures for this mix stop at 30 MHz').isVisible() && !/about [\d,]+ Ω/.test(await choke.innerText()), await choke.innerText());
   await page.locator('summary', { hasText: 'Tuner settings' }).click().catch(() => {});
@@ -331,7 +331,7 @@ await group('Number boxes keep what you typed', async () => {
   await tuner.getByRole('checkbox').uncheck();
   await tuner.getByLabel('Antenna R').fill('50');
   await tuner.getByLabel('Antenna X').fill('50');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   const parts = await tuner.innerText();
   check('the tuner never lists a 0 pF capacitor', parts.includes('63.5 pF') && parts.includes('nothing needed') && !/\b0 pF/.test(parts), parts);
   allErrors.push(...errors);
@@ -346,7 +346,7 @@ await group('Calculators when the antenna has no answer', async () => {
   await page.getByLabel('Apex angle, typed').fill('90');
   await page.getByLabel('Height', { exact: true }).focus();
   await page.keyboard.press('Home');
-  await page.waitForTimeout(500);
+  await pause(page, 500);
   check('an antenna touching the ground shows no feedpoint', (await figures(page)).Feedpoint.startsWith('—'), (await figures(page)).Feedpoint);
   await page.getByRole('tab', { name: 'Tools' }).click();
   const tuner = page.locator('details', { hasText: 'Use the feedpoint of the antenna on screen' }).last();
@@ -408,7 +408,7 @@ await group('Changing the design while tuning', async () => {
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor();
   await pick('20 m');
   check('picking another band stops the tuning, and says so', await appears(page.getByText('You changed the design, so the tuning stopped')));
-  await page.waitForTimeout(8000);
+  await pause(page, 8000);
   check('...and the old answer never lands on the new band', (await page.getByLabel('Length scale, typed').inputValue()) === '0.95', await page.getByLabel('Length scale, typed').inputValue());
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByText('Before', { exact: true }).waitFor({ timeout: 120_000 });
@@ -423,7 +423,7 @@ await group('Changing the design while tuning', async () => {
 
   await antennaList(page).selectOption({ label: 'Cobweb (1 to 5 Bands)' });
   await page.getByLabel('Frequency, MHz').fill('29');
-  await page.waitForTimeout(500);
+  await pause(page, 500);
   check('a cobweb that can\'t have all five bands says how many it has', await page.locator('section[aria-label="Design"]').getByText('You asked for 5 bands').isVisible());
   allErrors.push(...errors);
   await page.context().close();
@@ -464,10 +464,10 @@ await group('Settings: units, colors, and the antenna picture', async () => {
   await page.getByLabel('Height, typed').fill('20');
   await page.getByLabel('Height, typed').press('Tab');
   await waitForSolve(page);
-  await page.waitForTimeout(1000);
+  await pause(page, 1000);
   const followed = await inked();
   await page.getByRole('button', { name: 'Reset view' }).click();
-  await page.waitForTimeout(500);
+  await pause(page, 500);
   check('raising the dipole to 20 m keeps it in the plain drawing', followed > 0.6 * await inked(), `${followed} dots, against ${await inked()} after Reset view`);
   await setting(page, 'Antenna picture', '3D graphics');
   await canvas3d(page).first().waitFor({ timeout: 20_000 }).catch(() => {});
@@ -493,7 +493,7 @@ await group('Losing 3D partway (old graphics drivers)', async () => {
     return Boolean(switcher);
   });
   check('the browser let the test pull the 3D picture away', lost);
-  await page.waitForTimeout(4000); // the plain drawing should take over after 3 seconds
+  await pause(page, 4000); // the plain drawing should take over after 3 seconds
   check('the plain drawing takes over after 3D is lost', await page.getByRole('img', { name: 'Drawing of the antenna and its radiation pattern' }).isVisible());
   const note = page.getByText("Plain drawing: this browser's 3D graphics are off");
   check('a note says the 3D graphics are off', await note.isVisible());
@@ -522,7 +522,7 @@ await group('Save or share', async () => {
 
   // Every digit of the frequency has to survive the trip.
   await page.getByLabel('Frequency, MHz').fill('14.251234567');
-  await page.waitForTimeout(300);
+  await pause(page, 300);
   await page.getByRole('button', { name: 'Save or share' }).click();
   check('the link keeps every digit of the frequency', (await dialog.getByLabel('Link to this design').inputValue()).includes('f=14.251234567'));
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -600,7 +600,7 @@ for (const width of [320, 375]) {
       check(`${colors}: "Match my computer" follows the phone's ${colors} setting`, colors === 'light' ? c.darkText : !c.darkText, JSON.stringify(c));
       // On a phone, a slim bar keeps the answers in sight once the big figures scroll away.
       await page.mouse.wheel(0, 1500);
-      await page.waitForTimeout(500);
+      await pause(page, 500);
       const sticky = await page.locator('div.sticky span').count();
       check(`${colors}: the slim figures bar appears after scrolling down`, sticky >= 3);
       allErrors.push(...errors);

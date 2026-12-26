@@ -153,9 +153,24 @@ export async function openPage(browser, url, { width = 1280, height = 800, color
   page.on('console', message => {
     if (message.type() === 'error' && !ignore(message.text())) errors.push(`console: ${message.text()}`);
   });
-  await page.goto(url);
+  // Normally this takes a second or two. The first page in a newly downloaded browser can take far
+  // longer, so allow two minutes, and say so when it's slow instead of hiding it.
+  const started = Date.now();
+  await page.goto(url, { timeout: 120_000 });
+  const seconds = Math.round((Date.now() - started) / 1000);
+  if (seconds >= 10) console.log(`  note  this page took ${seconds} seconds to open`);
   return { page, errors };
 }
+
+/**
+ * Wait `ms` milliseconds by the PAGE's clock, not this program's. Use it after typing.
+ *
+ * The page often sets a timer of its own ("350 ms after the last key, work out the answer"). If
+ * this program counted the time, a busy computer could hold the page up, and we'd look too early.
+ * A browser runs one page's timers in the order they fall due, so if ours is set later and is
+ * longer, it can't go off until the page's own timer has. Being slow no longer matters.
+ */
+export const pause = (page, ms) => page.evaluate(wait => new Promise(done => { setTimeout(done, wait); }), ms);
 
 // ---------------------------------------------------------------------------
 // 3. Checks
